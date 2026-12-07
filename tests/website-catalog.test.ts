@@ -592,3 +592,91 @@ it("rejects oversized poster arrays at both import and persisted-catalog validat
     .webEvent!.posterUrls.push(overflow);
   expect(() => validateCatalog(imported)).toThrow("포스터");
 });
+
+it("publishes homepage refresh beside an older same-name recommendation subset and keeps it stable on retry", async () => {
+  const { state, beauty, event, page, command } = fixture();
+  page.offers[0].name = "슈링크 모공 콤보";
+  page.offers[1].name = "슈링크";
+  page.offers = page.offers.slice(0, 2);
+  const initial = mergeHomepageCatalog(beauty, event, [page], now).catalog;
+  const subset = initial.folderTree!.find((f) =>
+    f.id.startsWith("rec-group-"),
+  )!;
+  expect(subset).toBeDefined();
+  // A prior recommendation has a different identity but the same visible label.
+  event.folderTree = initial.folderTree!.map((f) => ({
+    ...f,
+    id: f.id === subset.id ? "rec-group-previous" : f.id,
+    ...(f.linkTo === subset.id ? { linkTo: "rec-group-previous" } : {}),
+  }));
+  event.products = [];
+  validateCatalog(event);
+  command.payload.options = {
+    publish: true,
+    activate: false,
+    unknownTax: "exclusive",
+  };
+  const before = structuredClone(state);
+  const after = await applyCommand(state, catalogAdmin, command, now);
+  const saved = latestCatalog(after, "이벤트")!;
+  validateCatalog(saved);
+  const generated = saved.folderTree!.find((f) => f.id === subset.id)!;
+  expect(generated.name).toBe(subset.name + " (2)");
+  expect(saved.folderTree).toContainEqual({
+    ...subset,
+    id: "rec-group-previous",
+  });
+  expect(saved.products).toHaveLength(2);
+  expect(saved.products.every((p) => !p.active)).toBe(true);
+  expect(after.catalogs.slice(0, before.catalogs.length)).toEqual(
+    before.catalogs,
+  );
+  expect(state).toEqual(before);
+  expect(after.consultations).toEqual(before.consultations);
+  const again = mergeHomepageCatalog(beauty, saved, [page], now).catalog;
+  validateCatalog(again);
+  expect(again.folderTree).toEqual(saved.folderTree);
+  expect(again.products.map((p) => [p.id, p.folderId])).toEqual(
+    saved.products.map((p) => [p.id, p.folderId]),
+  );
+});
+
+it("removes obsolete generated links before pruning empty website folders on the first refresh", () => {
+  const { beauty, event, page } = fixture();
+  event.folderTree = [
+    ...beauty.folderTree!,
+    { id: "grand4-folder-obsolete", parentId: "custom", name: "지난 배너" },
+    {
+      id: "rec-link-obsolete",
+      parentId: "custom",
+      name: "지난 배너",
+      linkTo: "grand4-folder-obsolete",
+    },
+    {
+      id: "grand4-folder-manually-linked",
+      parentId: "custom",
+      name: "보관할 배너",
+    },
+    {
+      id: "manual-link",
+      parentId: "custom",
+      name: "보관할 배너",
+      linkTo: "grand4-folder-manually-linked",
+    },
+  ];
+  event.products = [];
+  const before = structuredClone(event);
+  const first = mergeHomepageCatalog(beauty, event, [page], now).catalog;
+  expect(
+    first.folderTree!.some(
+      (f) => f.id === "grand4-folder-obsolete" || f.id === "rec-link-obsolete",
+    ),
+  ).toBe(false);
+  expect(first.folderTree).toContainEqual(before.folderTree![4]);
+  expect(first.folderTree).toContainEqual(before.folderTree![5]);
+  validateCatalog(first);
+  expect(
+    mergeHomepageCatalog(beauty, first, [page], now).catalog.folderTree,
+  ).toEqual(first.folderTree);
+  expect(event).toEqual(before);
+});

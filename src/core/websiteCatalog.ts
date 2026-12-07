@@ -392,8 +392,12 @@ export function mergeHomepageCatalog(
   result.summary.missing = (base?.products || []).filter(
     (p) => !retained.has(p.id),
   ).length;
+  // Recommendation links are rebuilt below. Stale links must not keep empty
+  // generated folders alive and consume the folder budget until the next scan.
+  let nodes = (result.catalog.folderTree || []).filter(
+    (f) => !f.id.startsWith("rec-link-"),
+  );
   // Discard empty generated folders, including nested generated folders from previous scans.
-  let nodes = result.catalog.folderTree || [];
   while (true) {
     const next = nodes.filter(
       (f) =>

@@ -7,6 +7,7 @@ import {
   periodDates,
 } from "../server/eventCatalog";
 import {
+  MAX_WEBSITE_POSTERS,
   eventAvailability,
   mergeWebsiteEvents,
   safeEventImage,
@@ -17,7 +18,11 @@ import { validateCatalog, applyCommand } from "../src/core/domain";
 import { emptyState, type Command } from "../src/core/model";
 import { publicProducts } from "../src/core/discovery";
 import { catalogAdmin, threeCatalogs } from "./fixtures/catalogs";
-import { eventList, eventDetail } from "./fixtures/websiteEvents";
+import {
+  eventList,
+  eventDetail,
+  eventDetailWithPosters,
+} from "./fixtures/websiteEvents";
 const now = "2026-09-22T01:00:00Z";
 const event = () => parseWebsiteEvent(eventDetail(), "101", "20");
 it("extracts category IDs, event links and pagination without taking teaser prices", () => {
@@ -541,4 +546,33 @@ it("follows bounded same-source redirects without allowing external hosts or a d
     fetchEventSource(new URLSearchParams("item=101&category=20"), loop),
   ).rejects.toMatchObject({ status: 503 });
   expect(loop).toHaveBeenCalledTimes(3);
+});
+
+it.each([31, 37, 40, MAX_WEBSITE_POSTERS])(
+  "retains all %i valid thumbnail and landing-image URLs in source order",
+  (count) => {
+    const result = parseWebsiteEvent(
+      eventDetailWithPosters(count),
+      "101",
+      "20",
+    );
+    expect(result.posterUrls).toHaveLength(count);
+    expect(result.posterUrls[0]).toBe(
+      "https://www.grand4.co.kr/uploadFiles/C00269/clinicEventImg/test.png",
+    );
+    expect(result.posterUrls.at(-1)).toBe(
+      `https://www.grand4.co.kr/uploadFiles/C00269/clinicEventImg/landing-${count - 1}.png`,
+    );
+    expect(new Set(result.posterUrls).size).toBe(count);
+    expect(result.offers).toEqual(event().offers);
+  },
+);
+it("rejects an oversized detail without silently truncating its posters", () => {
+  expect(() =>
+    parseWebsiteEvent(
+      eventDetailWithPosters(MAX_WEBSITE_POSTERS + 1),
+      "101",
+      "20",
+    ),
+  ).toThrow(`페이지당 ${MAX_WEBSITE_POSTERS}개 제한`);
 });

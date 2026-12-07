@@ -15,6 +15,7 @@ import {
 import {
   EVENT_LIST_URL,
   EVENT_ORIGIN,
+  MAX_WEBSITE_POSTERS,
   isEventBanner,
   safeEventImage,
   eventAvailability,
@@ -83,7 +84,7 @@ export const websitePagesSchema = z
             .max(2000)
             .refine((s) => safeEventImage(s) === s),
         )
-        .max(30),
+        .max(MAX_WEBSITE_POSTERS),
       offers: z
         .array(
           z.object({

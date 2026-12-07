@@ -12,7 +12,12 @@ import {
   websiteReviewNeeded,
 } from "../src/core/websiteCatalog";
 import { websiteFolderPresence } from "../src/core/websitePresence";
-import type { WebsiteEvent } from "../src/core/eventCatalog";
+import {
+  MAX_WEBSITE_POSTERS,
+  type WebsiteEvent,
+} from "../src/core/eventCatalog";
+import { parseWebsiteEvent } from "../server/eventCatalog";
+import { eventDetailWithPosters } from "./fixtures/websiteEvents";
 const now = "2026-09-22T09:00:00.000Z";
 function fixture() {
   const state = emptyState();
@@ -542,4 +547,48 @@ it("automatically cleans VAT, drafts missing copy and extracts safe option sched
   const third = mergeHomepageCatalog(beauty, second, [bad], now).catalog;
   expect(third.products[0].packageBySession).toBe(false);
   expect(third.products[0].packageScheduleReview).toBeTruthy();
+});
+
+it.each([37, MAX_WEBSITE_POSTERS])(
+  "imports and saves all %i posters while preserving existing SSOTs",
+  async (count) => {
+    const { state, command, beauty, event } = fixture();
+    const before = structuredClone(state);
+    const page = parseWebsiteEvent(eventDetailWithPosters(count), "101", "20");
+    command.payload.pages = [page];
+    const result = await applyCommand(state, catalogAdmin, command, now);
+    const imported = workingCatalog(result, "이벤트")!;
+    validateCatalog(imported);
+    expect(
+      imported.products.find((p) => p.webEvent?.eventId === "101")?.webEvent
+        ?.posterUrls,
+    ).toEqual(page.posterUrls);
+    expect(workingCatalog(result, "미용")).toEqual(beauty);
+    expect(latestCatalog(result, "이벤트")).toEqual(event);
+    expect(state).toEqual(before);
+    const restored = JSON.parse(JSON.stringify(imported));
+    validateCatalog(restored);
+    expect(restored).toEqual(imported);
+  },
+);
+it("rejects oversized poster arrays at both import and persisted-catalog validation without changing SSOTs", async () => {
+  const { state, command, beauty, event } = fixture();
+  const before = structuredClone(state);
+  const page = parseWebsiteEvent(
+    eventDetailWithPosters(MAX_WEBSITE_POSTERS),
+    "101",
+    "20",
+  );
+  const imported = mergeHomepageCatalog(beauty, event, [page], now).catalog;
+  const overflow = "https://www.grand4.co.kr/uploadFiles/overflow.png";
+  page.posterUrls.push(overflow);
+  command.payload.pages = [page];
+  await expect(
+    applyCommand(state, catalogAdmin, command, now),
+  ).rejects.toThrow();
+  expect(state).toEqual(before);
+  imported.products
+    .find((p) => p.webEvent?.eventId === "101")!
+    .webEvent!.posterUrls.push(overflow);
+  expect(() => validateCatalog(imported)).toThrow("포스터");
 });

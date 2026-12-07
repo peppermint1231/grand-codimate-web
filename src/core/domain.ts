@@ -75,6 +75,7 @@ import {
 import {
   eventAvailability,
   safeEventImage,
+  MAX_WEBSITE_POSTERS,
   EVENT_ORIGIN,
   EVENT_LIST_URL,
 } from "./eventCatalog";
@@ -578,7 +579,7 @@ export function validateCatalog(c: Catalog, posting = false) {
       );
       ensure(
         Array.isArray(e.posterUrls) &&
-          e.posterUrls.length <= 30 &&
+          e.posterUrls.length <= MAX_WEBSITE_POSTERS &&
           e.posterUrls.every(
             (u) => typeof u === "string" && safeEventImage(u) === u,
           ),

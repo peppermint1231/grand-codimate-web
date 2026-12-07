@@ -3,6 +3,7 @@ import { load } from "cheerio/slim";
 import {
   EVENT_ORIGIN,
   EVENT_LIST_URL,
+  MAX_WEBSITE_POSTERS,
   safeEventImage,
   type EventPage,
   type WebsiteEvent,
@@ -141,7 +142,10 @@ export function parseWebsiteEvent(
     const url = safeEventImage($(el).attr("src")!);
     if (url) posters.add(url);
   });
-  if (posters.size > 30) fail("포스터 수가 예상 범위를 넘었습니다.");
+  if (posters.size > MAX_WEBSITE_POSTERS)
+    fail(
+      `포스터 ${posters.size}개의 주소가 확인되어 페이지당 ${MAX_WEBSITE_POSTERS}개 제한을 넘었습니다. 원문을 확인하세요.`,
+    );
   const offers: EventOffer[] = [],
     seen = new Set<string>();
   $(".ClinicDetailSelect .ListBox").each((_, el) => {

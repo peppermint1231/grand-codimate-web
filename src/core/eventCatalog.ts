@@ -6,6 +6,9 @@ import {
 } from "./catalogClassification";
 export const EVENT_ORIGIN = "https://www.grand4.co.kr";
 export const EVENT_LIST_URL = EVENT_ORIGIN + "/clinicPrice/eventListLeft.php";
+// A detail page can contain dozens of landing images as well as thumbnails.
+// Keep parsing, import validation and persisted catalogue validation in sync.
+export const MAX_WEBSITE_POSTERS = 100;
 export const isEventBanner = (name: string, categoryName = "") =>
   /이벤트|event/i.test(name + " " + categoryName);
 export const selectWebsiteOffers = (

@@ -842,7 +842,7 @@
     ]
   },
   "homepage": {
-    "revision": "d66f23be763389ead343",
+    "revision": "5a6e1ba0556eb6d73b67",
     "updatedIn": "0.18.38",
     "learningVersion": 1,
     "compatibleRevisions": [
@@ -873,7 +873,8 @@
       "52960be54d12a58a5179",
       "679e23547b665f9a3fb2",
       "5093bf0858d58e7e30c3",
-      "4f1a4316b42c748d85bd"
+      "4f1a4316b42c748d85bd",
+      "d66f23be763389ead343"
     ],
     "stepIds": [
       "practice-1",

@@ -536,6 +536,8 @@
       "src/components/EventCatalog.tsx",
       "server/eventCatalog.ts",
       "src/core/eventCatalog.ts",
+      "src/core/websiteCatalog.ts",
+      "src/core/recommendationLinks.ts",
       "src/core/guideTraining.ts",
       "src/training/environment.ts",
       "src/training/runtime.ts",

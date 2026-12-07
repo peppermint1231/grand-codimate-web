@@ -17,6 +17,22 @@ const hash = (value: string) => {
   for (const ch of value) n = Math.imul(n ^ ch.charCodeAt(0), 16777619);
   return (n >>> 0).toString(36);
 };
+// A changed recommendation can create a new subset beside an older or manually
+// named folder. Names are labels, not identities: keep each source and its links.
+function subsetName(nodes: CatalogFolder[], parentId: string, label: string) {
+  const names = new Set(
+    nodes
+      .filter((f) => f.parentId === parentId && !f.linkTo)
+      .map((f) => f.name.trim().toLocaleLowerCase()),
+  );
+  const base = label.trim().slice(0, 60);
+  let name = base;
+  for (let n = 2; names.has(name.toLocaleLowerCase()); n++) {
+    const suffix = ` (${n})`;
+    name = base.slice(0, 60 - suffix.length).trimEnd() + suffix;
+  }
+  return name;
+}
 /** Add shared folders without copying a product or changing its commercial data.
  * Only machine-owned links are rebuilt. User links and original folders survive.
  * Mixed folders are split into explicit subsets, never linked wholesale.
@@ -112,7 +128,11 @@ export function syncRecommendationLinks(input: Catalog) {
         nodes.push({
           id: sourceId,
           parentId: source.id,
-          name: `${first.name.replace(/[\\/]/g, "·").slice(0, 45)}${group.ids.length > 1 ? ` 외 ${group.ids.length - 1}종` : ""}`,
+          name: subsetName(
+            nodes,
+            source.id,
+            `${first.name.replace(/[\\/]/g, "·").slice(0, 45)}${group.ids.length > 1 ? ` 외 ${group.ids.length - 1}종` : ""}`,
+          ),
         });
     }
     for (const p of catalog.products.filter((p) => group.ids.includes(p.id))) {

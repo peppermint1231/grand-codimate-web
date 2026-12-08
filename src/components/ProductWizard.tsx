@@ -1,7 +1,8 @@
 import { NumberInput } from "./NumberInput";
-import { useState } from "react";
-import type { Catalog, Product, Option } from "../core/model";
+import { useMemo, useState } from "react";
+import type { Catalog, CatalogFolder, Product, Option } from "../core/model";
 import {
+  addFolder,
   catalogNodes,
   folderPath,
   sourceFolderId,
@@ -35,7 +36,7 @@ export function ProductWizard({
   catalog: Catalog;
   catalogs: Catalog[];
   initialFolder: string;
-  onCreate: (p: Product) => void;
+  onCreate: (p: Product, folders: CatalogFolder[]) => void;
   onCancel: () => void;
   onAddBlock: (p: Product) => void;
 }) {
@@ -43,9 +44,46 @@ export function ProductWizard({
     [name, setName] = useState(""),
     [kind, setKind] = useState("single"),
     [description, setDescription] = useState(""),
-    [folder, setFolder] = useState(
-      initialFolder || catalogNodes(catalog).find((f) => !f.linkTo)?.id || "",
-    );
+    [folder, setFolder] = useState(() => {
+      try {
+        return sourceFolderId(catalog, initialFolder);
+      } catch {
+        return (
+          catalogNodes(catalog).find((f) => !f.parentId && !f.linkTo)?.id || ""
+        );
+      }
+    });
+  const [newFolders, setNewFolders] = useState<CatalogFolder[]>([]);
+  const [addingFolder, setAddingFolder] = useState(false);
+  const [folderName, setFolderName] = useState("");
+  const folderCatalog = useMemo(
+    () => ({
+      ...catalog,
+      folderTree: [...catalogNodes(catalog), ...newFolders],
+    }),
+    [catalog, newFolders],
+  );
+  const nodes = folderCatalog.folderTree.filter((f) => !f.linkTo);
+  const path = folderPath(folderCatalog, folder);
+  const folderLabel = path.map((f) => f.name).join(" › ");
+  const chooseFolder = (id: string) => {
+    setFolder(id);
+    setError("");
+  };
+  const createFolder = () => {
+    try {
+      const result = addFolder(folderCatalog, folder, folderName);
+      setNewFolders([
+        ...newFolders,
+        result.catalog.folderTree!.find((f) => f.id === result.id)!,
+      ]);
+      chooseFolder(result.id);
+      setFolderName("");
+      setAddingFolder(false);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   const [options, setOptions] = useState<Option[]>([option()]),
     [plan, setPlan] = useState<PackagePlan>(blankPackage),
     [error, setError] = useState(""),
@@ -61,7 +99,11 @@ export function ProductWizard({
       : options;
   const next = () => {
     setError("");
-    if (step === 0 && (!name.trim() || !folder)) {
+    if (step === 0 && addingFolder) {
+      setError("새 폴더를 만들고 선택하거나 폴더 만들기를 취소해주세요.");
+      return;
+    }
+    if (step === 0 && (!name.trim() || !path.length)) {
       setError("상품명과 저장할 폴더를 입력해주세요.");
       return;
     }
@@ -90,28 +132,35 @@ export function ProductWizard({
     setStep(step + 1);
   };
   const create = () => {
-    const now = new Date().toISOString();
-    onCreate({
-      id: crypto.randomUUID(),
-      rev: 1,
-      createdAt: now,
-      updatedAt: now,
-      name: name.trim(),
-      description,
-      composition: "",
-      category: folderPath(catalog, folder)
-        .map((f) => f.name)
-        .join(" / "),
-      folderId: sourceFolderId(catalog, folder),
-      active: false,
-      productType: kind as Product["productType"],
-      publicVisible: kind === "block" ? false : publicVisible,
-      sources: [],
-      options: resolve(),
-      ...(kind === "membership"
-        ? { offering: { kind: "membership", items: [], terms: "" } }
-        : {}),
-    });
+    try {
+      const now = new Date().toISOString();
+      onCreate(
+        {
+          id: crypto.randomUUID(),
+          rev: 1,
+          createdAt: now,
+          updatedAt: now,
+          name: name.trim(),
+          description,
+          composition: "",
+          category: folderPath(folderCatalog, folder)
+            .map((f) => f.name)
+            .join(" / "),
+          folderId: sourceFolderId(folderCatalog, folder),
+          active: false,
+          productType: kind as Product["productType"],
+          publicVisible: kind === "block" ? false : publicVisible,
+          sources: [],
+          options: resolve(),
+          ...(kind === "membership"
+            ? { offering: { kind: "membership", items: [], terms: "" } }
+            : {}),
+        },
+        newFolders,
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    }
   };
   return (
     <div className="product-wizard">
@@ -151,20 +200,114 @@ export function ProductWizard({
               <option value="block">블록 · 패키지를 구성하는 개별 시술</option>
             </select>
           </label>
-          <label className="field">
-            저장할 폴더
-            <select value={folder} onChange={(e) => setFolder(e.target.value)}>
-              {catalogNodes(catalog)
-                .filter((f) => !f.linkTo)
-                .map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {folderPath(catalog, f.id)
-                      .map((x) => x.name)
-                      .join(" / ")}
-                  </option>
-                ))}
-            </select>
-          </label>
+          <fieldset className="wizard-folders">
+            <legend>저장할 폴더</legend>
+            <label className="field">
+              상위 분류
+              <select
+                aria-label="상위 분류"
+                value={path[0]?.id || ""}
+                onChange={(e) => chooseFolder(e.target.value)}
+              >
+                <option value="" disabled>
+                  상위 분류 선택
+                </option>
+                {nodes
+                  .filter((f) => !f.parentId)
+                  .map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {path.slice(0, 3).map((parent, index) => {
+              const children = nodes.filter((f) => f.parentId === parent.id);
+              return (
+                <label className="field" key={parent.id}>
+                  하위 폴더 {index + 1}
+                  <select
+                    aria-label={`하위 폴더 ${index + 1}`}
+                    value={path[index + 1]?.id || ""}
+                    onChange={(e) => chooseFolder(e.target.value || parent.id)}
+                  >
+                    <option value="">
+                      {children.length
+                        ? "현재 폴더에 바로 추가"
+                        : "하위 폴더 없음 · 현재 폴더에 추가"}
+                    </option>
+                    {children.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+            <p className="wizard-folder-path" role="status">
+              추가 위치: {folderLabel || "상위 분류를 선택하세요"}
+            </p>
+            <p>
+              왼쪽 폴더 목록에도 별도 이름으로 표시하려면 하위 폴더를 선택하거나
+              새로 만드세요.
+            </p>
+            {addingFolder ? (
+              <div className="wizard-new-folder">
+                <p>생성 위치: {folderLabel || "최상위"}</p>
+                <label className="field">
+                  새 폴더 이름
+                  <input
+                    autoFocus
+                    value={folderName}
+                    maxLength={60}
+                    placeholder="예: CO2레이저"
+                    onChange={(e) => setFolderName(e.target.value)}
+                  />
+                </label>
+                <div className="button-row">
+                  <button type="button" onClick={createFolder}>
+                    폴더 만들고 선택
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddingFolder(false);
+                      setFolderName("");
+                      setError("");
+                    }}
+                  >
+                    폴더 만들기 취소
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={
+                  path.length >= 4 || folderCatalog.folderTree.length >= 500
+                }
+                onClick={() => {
+                  setAddingFolder(true);
+                  setError("");
+                }}
+              >
+                {folder ? "새 하위 폴더 만들기" : "새 상위 분류 만들기"}
+              </button>
+            )}
+            {path.length >= 4 && (
+              <p>상위 분류 아래에는 하위 폴더를 3단계까지 만들 수 있습니다.</p>
+            )}
+            {folderCatalog.folderTree.length >= 500 && (
+              <p>폴더는 500개까지 만들 수 있습니다.</p>
+            )}
+            {!!newFolders.length && (
+              <p>
+                새 폴더 {newFolders.length}개는 상품과 함께 추가됩니다. 상품
+                작성을 취소하면 새 폴더도 취소됩니다.
+              </p>
+            )}
+          </fieldset>
           <label className="field">
             환자에게 보여줄 상품 설명
             <textarea
@@ -298,6 +441,7 @@ export function ProductWizard({
       {step === 2 && (
         <>
           <h3>{name}</h3>
+          <p className="wizard-folder-path">추가 위치: {folderLabel}</p>
           <p style={{ whiteSpace: "pre-line" }}>{description}</p>
           {resolve().map((o) => (
             <div className="wizard-option" key={o.id}>

@@ -1,5 +1,31 @@
-import { productFolderPaths } from "./catalogFolders";
-import type { Catalog, Product, Option } from "./model";
+import {
+  catalogNodes,
+  folderError,
+  productFolderPaths,
+} from "./catalogFolders";
+import type { Catalog, CatalogFolder, Product, Option } from "./model";
+
+/** Commit a wizard's new folders and product together into the latest local draft. */
+export function addCatalogProduct(
+  catalog: Catalog,
+  product: Product,
+  folders: CatalogFolder[] = [],
+): Catalog {
+  if (catalog.status !== "draft")
+    throw new Error("상품 추가는 편집 중인 초안에서만 가능합니다.");
+  if (catalog.products.some((p) => p.id === product.id))
+    throw new Error("이미 추가한 상품입니다.");
+  const next = {
+    ...catalog,
+    ...(folders.length
+      ? { folderTree: [...catalogNodes(catalog), ...folders] }
+      : {}),
+    products: [...catalog.products, product],
+  };
+  const error = folderError(next);
+  if (error) throw new Error(error);
+  return next;
+}
 export interface CatalogBulkChanges {
   active?: boolean;
   priceKind?: "clinic" | "quote";

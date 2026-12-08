@@ -476,7 +476,9 @@
       "src/data/guidePracticeScenarios.json",
       "src/components/NumberInput.tsx",
       "src/data/userGuideLearningLegacy.json",
-      "src/style.css"
+      "src/style.css",
+      "src/core/catalogProducts.ts",
+      "src/core/catalogFolders.ts"
     ],
     "commands": [
       "catalog.save"

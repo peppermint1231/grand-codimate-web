@@ -5376,6 +5376,10 @@ html.custom-pull-refresh {
 .wizard-actions { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; position:sticky; bottom:-24px; padding:16px 0; background:white; border-top:1px solid #dde3d9; z-index:2; }
 .wizard-option { border:1px solid #dae2d8; border-radius:12px; padding:16px; margin:12px 0; }
 .wizard-option pre { white-space:pre-wrap; font:inherit; }
+.wizard-folders { min-width:0; margin:16px 0; padding:16px; border:1px solid #dae2d8; border-radius:12px; }
+.wizard-folders legend { padding:0 6px; font-weight:700; }
+.wizard-folder-path { padding:10px 12px; background:#edf5ef; border-radius:8px; overflow-wrap:anywhere; }
+.wizard-new-folder { padding:12px; border:1px solid #dae2d8; border-radius:8px; }
 .package-library { max-height:300px; overflow:auto; border:1px solid #dce3d9; border-radius:12px; }
 .package-library button { display:flex; justify-content:space-between; gap:12px; width:100%; text-align:left; border-radius:0; border:0; border-bottom:1px solid #e2e8df; }
 .package-library b { white-space:nowrap; }

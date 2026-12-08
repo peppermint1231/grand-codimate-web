@@ -1,8 +1,10 @@
 import { expect, it } from "vitest";
 import {
+  addCatalogProduct,
   matchesCatalogSearch,
   deleteCatalogProducts,
 } from "../src/core/catalogProducts";
+import { validateCatalog } from "../src/core/domain";
 import { catalogChanges } from "../src/core/catalogHistory";
 import { inFolder } from "../src/core/catalogFolders";
 import { commandMatches } from "../src/lib/catalogShortcuts";
@@ -93,4 +95,64 @@ it("matches deletion shortcuts only with unmodified Delete in each product scope
       commandMatches({ ...e, code: "Backspace", key: "Backspace" }, id),
     ).toBe(false);
   }
+});
+
+it("adds staged folders and their product together without losing other draft edits or mutating the source", () => {
+  const c = fixture();
+  const block = {
+    ...c.products[0],
+    id: "new-block",
+    productType: "block" as const,
+  };
+  c.products.push(block);
+  c.products = c.products.map((p) => ({
+    ...p,
+    options: p.options.map((o, i) => ({ ...o, id: `${p.id}-option-${i}` })),
+  }));
+  const folders = [
+    { id: "new-folder", parentId: "r", name: "새 시술" },
+    { id: "new-leaf", parentId: "new-folder", name: "세부 시술" },
+  ];
+  const product = {
+    ...c.products[0],
+    id: "new-product",
+    options: c.products[0].options.map((o, i) => ({
+      ...o,
+      id: `new-product-option-${i}`,
+    })),
+    folderId: "new-leaf",
+    active: false,
+  };
+  const before = structuredClone(c);
+  const next = addCatalogProduct(c, product, folders);
+  expect(next.products).toEqual([...before.products, product]);
+  expect(next.folderTree).toContainEqual(folders[0]);
+  expect(next.folderTree).toContainEqual(folders[1]);
+  expect(inFolder(next, product, "r")).toBe(true);
+  expect(inFolder(next, product, "new-leaf")).toBe(true);
+  expect(c).toEqual(before);
+  validateCatalog(JSON.parse(JSON.stringify(next)));
+});
+
+it("rejects stale or invalid folder additions atomically and only accepts an editable draft", () => {
+  const c = fixture(),
+    before = structuredClone(c);
+  const product = {
+    ...c.products[0],
+    id: "new-product",
+    folderId: "new-folder",
+  };
+  for (const folder of [
+    { id: "new-folder", parentId: "r", name: " 기본 관리 " },
+    { id: "f", parentId: "r", name: "중복 ID" },
+    { id: "new-folder", parentId: "missing", name: "없는 위치" },
+    { id: "new-folder", parentId: "link", name: "링크 아래" },
+  ])
+    expect(() => addCatalogProduct(c, product, [folder])).toThrow();
+  expect(() => addCatalogProduct(c, product)).toThrow("폴더");
+  expect(() => addCatalogProduct(c, c.products[0])).toThrow("이미 추가");
+  expect(() =>
+    addCatalogProduct({ ...c, status: "published" }, product),
+  ).toThrow("초안");
+  expect(c).toEqual(before);
 });

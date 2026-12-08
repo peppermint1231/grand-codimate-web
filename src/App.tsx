@@ -128,6 +128,7 @@ import {
   productReviewIssues,
   matchesCatalogSearch,
   deleteCatalogProducts,
+  addCatalogProduct,
   type CatalogSearchScope,
 } from "./core/catalogProducts";
 import { workingCatalog } from "./core/websiteCatalog";
@@ -7340,8 +7341,13 @@ function CatalogView({
               if (window.confirm("작성 중인 상품을 취소할까요?"))
                 setCreatingProduct(false);
             }}
-            onCreate={(p) => {
-              setDraft({ ...current, products: [...current.products, p] });
+            onCreate={(p, folders) => {
+              setDraft(addCatalogProduct(current, p, folders));
+              setCategoryMode("concern");
+              setCategory(p.folderId || "");
+              setSearch("");
+              setReviewFilter("all");
+              setTypeFilter("all");
               setCreatingProduct(false);
               setSelected(p.id);
             }}

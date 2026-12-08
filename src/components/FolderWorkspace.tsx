@@ -112,6 +112,15 @@ export function FolderWorkspace({
     [name, setName] = useState(""),
     [color, setColor] = useState("#155e59"),
     [destination, setDestination] = useState("");
+  useEffect(() => {
+    const ancestors = folderPath(catalog, selected)
+      .slice(0, -1)
+      .map((f) => f.id);
+    setExpanded((previous) => {
+      const missing = ancestors.filter((id) => !previous.includes(id));
+      return missing.length ? [...previous, ...missing] : previous;
+    });
+  }, [catalog, selected]);
   const [collision, setCollision] = useState<{
     id: string;
     parentId: string;

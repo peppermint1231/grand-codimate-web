@@ -122,6 +122,11 @@ export function visibleChanges(
           },
         },
       ];
+    if (change.section === "events") {
+      const { consultationChange, ...metadata } =
+        change.value as State["events"][number];
+      return [{ ...change, value: metadata }];
+    }
     return [change];
   });
 }

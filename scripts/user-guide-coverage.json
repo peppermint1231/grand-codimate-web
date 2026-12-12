@@ -35,7 +35,9 @@
       "vite.config.ts",
       "src/components/ReleaseHistory.tsx",
       "src/components/ReleaseHistory.css",
-      "src/data/releaseHistory.json"
+      "src/data/releaseHistory.json",
+      "src/components/MemberCard.tsx",
+      "src/components/MemberCard.css"
     ],
     "commands": []
   },
@@ -327,14 +329,27 @@
       "server/guideLearning.ts",
       "src/data/guidePracticeScenarios.json",
       "src/data/userGuideLearningLegacy.json",
-      "src/core/consultationSearch.ts"
+      "src/core/consultationSearch.ts",
+      "src/core/consultationLifecycle.ts",
+      "src/core/workCalendar.ts",
+      "src/components/WorkCalendar.tsx",
+      "src/components/WorkCalendar.css",
+      "src/components/ConsultationHistoryTools.tsx",
+      "server/consultationRetention.ts",
+      "server/serverRetention.ts",
+      "src/core/patientDeletion.ts",
+      "src/core/stateChanges.ts",
+      "src/App.tsx#ConsultationView"
     ],
     "commands": [
       "consultation.save",
       "consultation.finalize",
       "consultation.cancel",
       "consultation.rewrite",
-      "consultation.historyDelete"
+      "consultation.historyDelete",
+      "consultation.reschedule",
+      "consultation.historyRestore",
+      "consultation.discardEmpty"
     ]
   },
   "payments": {
@@ -671,7 +686,11 @@
       "src/components/FirstPasswordChange.tsx",
       "server/crypto.ts",
       "server/worker.ts",
-      "src/core/model.ts"
+      "src/core/model.ts",
+      "src/components/ConsultationAudit.tsx",
+      "src/core/consultationLifecycle.ts",
+      "server/consultationRetention.ts",
+      "server/serverRetention.ts"
     ],
     "commands": []
   },

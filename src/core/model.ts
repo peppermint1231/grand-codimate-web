@@ -40,6 +40,7 @@ export const permissions = [
 ] as const;
 export type Permission = (typeof permissions)[number];
 export interface User {
+  jobTitle?: string;
   mustChangePassword?: boolean;
   id: string;
   name: string;
@@ -277,6 +278,7 @@ export interface Consultation extends Base {
   /** Hidden from consultation history; financial and signed records are retained. */
   historyDeletedAt?: string;
   historyDeletedBy?: string;
+  historyPurgedAt?: string;
   priceReasonHistory?: string[];
   intakeSource?: {
     receiptId: string;
@@ -380,6 +382,11 @@ export interface QuoteConsent extends Base {
   contentHash: string;
 }
 export interface Event extends Base {
+  consultationId?: string;
+  consultationChange?: {
+    reason: string;
+    fields: { field: string; before: unknown; after: unknown }[];
+  };
   patientId?: string;
   actorId: string;
   kind: string;

@@ -1,3 +1,4 @@
+import { auditDeadline, erasedConsultation } from "./consultationLifecycle";
 import { z } from "zod";
 import type { State } from "./model";
 import type { StateChange } from "./stateChanges";
@@ -46,6 +47,8 @@ export const deletionItemsSchema = z
   .min(1)
   .max(30);
 export type PatientPurgePlan = {
+  retentionAt?: string;
+  expiredAccessIds?: string[];
   patientIds: string[];
   consultationIds: string[];
   scope: DeletionScope;
@@ -61,6 +64,22 @@ export function purgeChange(
 ): StateChange {
   const v = change.value as any;
   if (!v) return change;
+  if (plan.retentionAt) {
+    const selected = plan.consultationIds.includes(v.consultationId || v.id);
+    if (change.section === "events") {
+      if (auditDeadline(v.createdAt) <= Date.parse(plan.retentionAt))
+        return { ...change, value: null };
+      if (selected && v.consultationChange) {
+        const { consultationChange, ...metadata } = v;
+        return { ...change, value: metadata };
+      }
+    }
+    if (selected && change.section === "consultations")
+      return { ...change, value: erasedConsultation(v, plan.retentionAt) };
+    if (selected && change.section === "opinions")
+      return { ...change, value: null };
+    return change;
+  }
   const linked = !!plan.recordIds?.[change.section]?.includes(change.id);
   const patient = linked || plan.patientIds.includes(v.patientId || v.id),
     consult = linked || plan.consultationIds.includes(v.consultationId || v.id),

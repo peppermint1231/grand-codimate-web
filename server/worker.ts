@@ -1,3 +1,6 @@
+import { ServerRetention, serverRetentionSchema } from "./serverRetention";
+import { retentionChanges } from "./consultationRetention";
+import { auditDeadline } from "../src/core/consultationLifecycle";
 import { PatientPurgeJobs, patientPurgeSchema } from "./patientPurge";
 import {
   normalizedDeletionScope,
@@ -209,8 +212,12 @@ export class Clinic extends DurableObject<Env> {
     this.readProtection = new ReadProtection(ctx.storage.sql);
     this.sql = this.readProtection.sql;
     this.sql.exec(patientPurgeSchema);
+    this.sql.exec(serverRetentionSchema);
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS access_log(id TEXT PRIMARY KEY,at TEXT NOT NULL,value TEXT NOT NULL,backedUp INTEGER NOT NULL DEFAULT 0);CREATE TABLE IF NOT EXISTS entities(section TEXT,id TEXT,value TEXT NOT NULL,PRIMARY KEY(section,id));CREATE TABLE IF NOT EXISTS operations(id TEXT PRIMARY KEY,actor TEXT,digest TEXT,value TEXT,done INTEGER DEFAULT 0);CREATE TABLE IF NOT EXISTS secrets(id TEXT PRIMARY KEY,value TEXT);CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,value TEXT);CREATE TABLE IF NOT EXISTS inquiries(id TEXT PRIMARY KEY,value TEXT NOT NULL,expires INTEGER NOT NULL,remoteId TEXT);CREATE INDEX IF NOT EXISTS inquiries_expiry ON inquiries(expires);CREATE TABLE IF NOT EXISTS quote_shares(id TEXT,part TEXT,consultationId TEXT,expires INTEGER,value TEXT,PRIMARY KEY(id,part));CREATE INDEX IF NOT EXISTS quote_shares_expiry ON quote_shares(expires);",
+    );
+    this.sql.exec(
+      "CREATE TABLE IF NOT EXISTS consultation_audit(id TEXT PRIMARY KEY,consultationId TEXT NOT NULL,at TEXT NOT NULL);CREATE INDEX IF NOT EXISTS consultation_audit_at ON consultation_audit(at);",
     );
     this.sql.exec(restoreSchema);
     this.sql.exec(vipShareSchema);
@@ -227,6 +234,9 @@ export class Clinic extends DurableObject<Env> {
       id,
       await seal(v, this.env.ENCRYPTION_KEY),
     );
+  }
+  private retentionJobs() {
+    return new ServerRetention(this.sql, this.env.ENCRYPTION_KEY);
   }
   private purgeJobs() {
     return new PatientPurgeJobs(
@@ -549,6 +559,45 @@ export class Clinic extends DurableObject<Env> {
     }
     await this.setSecret("vip-last-day", day);
   }
+  private async runRetention(now = new Date().toISOString()) {
+    const active = await this.retentionJobs().active();
+    if (active && active.phase !== "done") return;
+    if ((await this.secret<string>("retention-last-check")) === seoulDay(now))
+      return;
+    const before = await this.state(false, [
+      "patients",
+      "consultations",
+      "opinions",
+      "events",
+    ]);
+    for (const e of before.events)
+      if (e.consultationId && auditDeadline(e.createdAt) > Date.parse(now))
+        this.sql.exec(
+          "INSERT OR REPLACE INTO consultation_audit VALUES(?,?,?)",
+          e.id,
+          e.consultationId,
+          e.createdAt,
+        );
+    const root = await this.storageRoot();
+    const { after, plan } = retentionChanges(before, now, root);
+    const expiredAccess = this.sql
+      .exec<{ id: string; at: string }>("SELECT id,at FROM access_log")
+      .toArray()
+      .filter((row) => auditDeadline(row.at) <= Date.parse(now));
+    plan.expiredAccessIds = expiredAccess.map((row) => row.id);
+    const changes = diffStateChanges(before, after);
+    if (changes.length || expiredAccess.length) {
+      const id = "retention-" + crypto.randomUUID();
+      await this.persistChanges(
+        id,
+        "system-retention",
+        await sha(id),
+        changes,
+        plan,
+      );
+    }
+    await this.setSecret("retention-last-check", seoulDay(now));
+  }
   async alarm() {
     const run = this.queue.then(() =>
       this.readProtection.run("alarm", "POST", async () => {
@@ -560,6 +609,8 @@ export class Clinic extends DurableObject<Env> {
             return;
           await this.settleStorageRename();
           await this.flush();
+          await this.runRetention();
+          await this.retentionJobs().step();
           await this.flushAccess();
           const purge = await this.purgeJobs().step();
           if (
@@ -587,23 +638,27 @@ export class Clinic extends DurableObject<Env> {
               .exec("SELECT id FROM operations WHERE done=0 LIMIT 1")
               .toArray().length;
           const purge = await this.purgeJobs().active();
+          const retention = await this.retentionJobs().active();
           await this.ctx.storage.setAlarm(
-            purge &&
-              purge.phase !== "done" &&
-              purge.phase !== "awaiting-recycle-bin"
-              ? Date.now() + (purge.error ? 60000 : 2000)
-              : !this.patientDirectory().status().ready ||
-                  this.patientDirectory().status().dirty ||
-                  this.patientDirectory().addresses.pending()
-                ? Date.now() + 1000
-                : queued
-                  ? Date.now() + 60000
-                  : Math.min(
-                      Date.now() + 3600_000,
-                      Date.parse(
-                        seoulDay(new Date().toISOString()) + "T00:00:00+09:00",
-                      ) + 86400000,
-                    ),
+            retention && retention.phase !== "done"
+              ? Date.now() + 2000
+              : purge &&
+                  purge.phase !== "done" &&
+                  purge.phase !== "awaiting-recycle-bin"
+                ? Date.now() + (purge.error ? 60000 : 2000)
+                : !this.patientDirectory().status().ready ||
+                    this.patientDirectory().status().dirty ||
+                    this.patientDirectory().addresses.pending()
+                  ? Date.now() + 1000
+                  : queued
+                    ? Date.now() + 60000
+                    : Math.min(
+                        Date.now() + 3600_000,
+                        Date.parse(
+                          seoulDay(new Date().toISOString()) +
+                            "T00:00:00+09:00",
+                        ) + 86400000,
+                      ),
           );
         }
       }),
@@ -701,6 +756,7 @@ export class Clinic extends DurableObject<Env> {
       {
         changes,
         purge,
+        ...(purge?.retentionAt ? { serverOnly: true } : {}),
         operation: { id, actor, digest },
         path: `${await this.storageRoot()}/_codimate/commits/${seq}_${id}.enc`,
       },
@@ -748,20 +804,28 @@ export class Clinic extends DurableObject<Env> {
     const commits = await this.drive().listCommits("commits", root);
     const byName = new Map(commits.map((item) => [item.name, item]));
     for (const row of rows) {
-      const op = await open<{ path: string }>(
+      const op = await open<{ path: string; serverOnly?: boolean }>(
         row.value,
         this.env.ENCRYPTION_KEY,
       );
+      if (op.serverOnly) continue;
       ensure(byName.has(op.path.split("/").at(-1)), message, 409);
     }
-    const last = rows.at(-1)!;
-    const lastOp = await open<{ path: string }>(
-      last.value,
-      this.env.ENCRYPTION_KEY,
-    );
+    const archivedRows = [];
+    for (const row of rows) {
+      const op = await open<{
+        path: string;
+        serverOnly?: boolean;
+        archiveDigest?: string;
+      }>(row.value, this.env.ENCRYPTION_KEY);
+      if (!op.serverOnly) archivedRows.push({ row, op });
+    }
+    ensure(archivedRows.length > 0, message, 409);
+    const { row: last, op: lastOp } = archivedRows.at(-1)!;
     const lastFile = byName.get(lastOp.path.split("/").at(-1))!;
     ensure(
-      (await (await this.drive().get(lastFile.id)).text()) === last.value,
+      (await sha(await (await this.drive().get(lastFile.id)).text())) ===
+        (lastOp.archiveDigest || (await sha(last.value))),
       message,
       409,
     );
@@ -816,7 +880,7 @@ export class Clinic extends DurableObject<Env> {
         path: string;
         purge?: PatientPurgePlan;
       }>(row.value, this.env.ENCRYPTION_KEY);
-      if (this.env.REQUIRE_ONEDRIVE === "true") {
+      if (this.env.REQUIRE_ONEDRIVE === "true" && !op.purge?.retentionAt) {
         for (const change of op.changes.filter(
           (x) => x.section === "consultations" && x.value !== null,
         )) {
@@ -867,7 +931,9 @@ export class Clinic extends DurableObject<Env> {
           "application/json",
         );
       }
-      if (op.purge) await this.purgeJobs().enqueue(row.id, op.purge, root);
+      if (op.purge?.retentionAt)
+        await this.retentionJobs().enqueue(row.id, op.purge);
+      else if (op.purge) await this.purgeJobs().enqueue(row.id, op.purge, root);
       const encrypted: Change[] = [];
       for (const c of op.changes)
         encrypted.push({
@@ -892,6 +958,20 @@ export class Clinic extends DurableObject<Env> {
               c.id,
               c.value,
             );
+        for (const c of op.changes) {
+          if (c.section === "events") {
+            const event = c.value as State["events"][number] | null;
+            if (!event)
+              this.sql.exec("DELETE FROM consultation_audit WHERE id=?", c.id);
+            else if (event.consultationId)
+              this.sql.exec(
+                "INSERT OR REPLACE INTO consultation_audit VALUES(?,?,?)",
+                event.id,
+                event.consultationId,
+                event.createdAt,
+              );
+          }
+        }
         directory.track(op.changes);
         if (op.purge) {
           for (const id of op.purge.consultationIds)
@@ -1748,6 +1828,10 @@ export class Clinic extends DurableObject<Env> {
       if (b.action === "commit") {
         const result = await store.commit(b.id);
         this.patientDirectory().reset();
+        this.sql.exec("DELETE FROM secrets WHERE id=?", "retention-last-check");
+        this.sql.exec("DELETE FROM server_retention");
+        await this.runRetention();
+        await this.ctx.storage.setAlarm?.(Date.now() + 1000);
         const response = json(result);
         response.headers.set(
           "Set-Cookie",
@@ -2578,6 +2662,57 @@ export class Clinic extends DurableObject<Env> {
       await this.auditAccess(user.id, b.action, b.targetId);
       return json({ ok: true });
     }
+    if (path === "/api/consultation-audit" && req.method === "GET") {
+      admin();
+      const cursor = Number(
+        url.searchParams.get("before") || Number.MAX_SAFE_INTEGER,
+      );
+      ensure(
+        Number.isSafeInteger(cursor) && cursor > 0,
+        "목록 위치를 확인하세요",
+      );
+      const from = url.searchParams.get("from") || "0000",
+        to = url.searchParams.get("to") || "9999";
+      ensure(
+        (from === "0000" || validDay(from)) && (to === "9999" || validDay(to)),
+        "조회 날짜를 확인하세요",
+      );
+      const rows = this.sql
+        .exec<{ rowid: number; value: string }>(
+          "SELECT a.rowid,e.value FROM consultation_audit a JOIN entities e ON e.section='events' AND e.id=a.id WHERE a.rowid<? AND a.at>=? AND a.at<=? ORDER BY a.rowid DESC LIMIT 51",
+          cursor,
+          from === "0000"
+            ? from
+            : new Date(from + "T00:00:00+09:00").toISOString(),
+          to === "9999"
+            ? to
+            : new Date(to + "T23:59:59.999+09:00").toISOString(),
+        )
+        .toArray();
+      const entries = [];
+      for (const row of rows.slice(0, 50)) {
+        const e = await open<State["events"][number]>(
+          row.value,
+          this.env.ENCRYPTION_KEY,
+        );
+        if (auditDeadline(e.createdAt) <= Date.now()) continue;
+        if (!allowed(user, "money.read") && e.consultationChange)
+          e.consultationChange.fields = e.consultationChange.fields.filter(
+            (f) => !f.field.startsWith("quote"),
+          );
+        entries.push(e);
+      }
+      return json({
+        entries,
+        next: rows.length > 50 ? String(rows[49].rowid) : null,
+      });
+    }
+    if (path === "/api/calendar/closures" && req.method === "GET") {
+      ensure(allowed(user, "stats.read"), "통계 열람 권한이 필요합니다", 403);
+      return json(
+        (await this.secret("booking-closures")) || { rev: 0, dates: [] },
+      );
+    }
     if (path === "/api/access-log") {
       admin();
       let beforeAt = "9999",
@@ -2918,6 +3053,21 @@ export class Clinic extends DurableObject<Env> {
       );
       if (url.searchParams.get("patientId"))
         await this.includePatients(s, [url.searchParams.get("patientId")!]);
+      const retained = retentionChanges(
+        {
+          ...emptyState(),
+          consultations: s.consultations,
+          opinions: s.opinions,
+          events: s.events,
+        },
+        new Date().toISOString(),
+        "",
+      ).after;
+      s.consultations = retained.consultations;
+      s.opinions = retained.opinions;
+      s.events = retained.events.filter(
+        (e) => e.kind !== "consultation.retention",
+      );
       this.patientDirectory().enrichRegions(s.patients);
       if (url.searchParams.get("view") === "workspace") {
         const keep = new Set(latestCatalogs(s).map((c) => c.id));
@@ -2931,6 +3081,9 @@ export class Clinic extends DurableObject<Env> {
           lightCatalog(c, keep.has(c.id) || versions.has(c.version)),
         );
       }
+      s.events = s.events.map(
+        ({ consultationChange, ...metadata }) => metadata,
+      );
       if (!allowed(user, "note.read")) s.notes = [];
       if (!allowed(user, "money.read")) {
         s.patients = s.patients.map((p) =>
@@ -3060,6 +3213,10 @@ export class Clinic extends DurableObject<Env> {
         username: b.username,
         name: b.name,
         role: b.role,
+        jobTitle:
+          b.jobTitle === undefined
+            ? old?.jobTitle
+            : z.string().trim().max(60).parse(b.jobTitle),
         permissionLevel: b.permissionLevel,
         active: !!b.active,
         permissions: Object.fromEntries(
@@ -3345,7 +3502,8 @@ export class Clinic extends DurableObject<Env> {
         };
       }
       await this.persistChanges(cmd.id, user.id, digest, changes, purge);
-      if (purge) await this.ctx.storage.setAlarm?.(Date.now() + 1000);
+      if (purge || cmd.type === "consultation.historyDelete")
+        await this.ctx.storage.setAlarm?.(Date.now() + 1000);
       if (
         ["vip.policy", "grade.policy"].includes(cmd.type) &&
         this.ctx.storage.setAlarm
@@ -3508,6 +3666,10 @@ export class Clinic extends DurableObject<Env> {
               c.value,
             );
       });
+      this.sql.exec("DELETE FROM secrets WHERE id=?", "retention-last-check");
+      this.sql.exec("DELETE FROM server_retention");
+      await this.runRetention();
+      await this.ctx.storage.setAlarm?.(Date.now() + 1000);
       const response = json({
         ok: true,
         commits: commits.length,

@@ -206,7 +206,19 @@ export class PatientPurgeJobs {
           )
           .toArray();
         for (const row of rows) {
-          const op = await open<any>(row.value, this.key);
+          let op = await open<any>(row.value, this.key);
+          // Server retention can compact old receipts while keeping their OneDrive archive.
+          // An explicit patient purge still has to sanitize the full archived payload.
+          if (op.archiveDigest && !op.serverOnly && this.drive) {
+            const file = await this.drive.exists(
+              relocateStoragePath(op.path, job.root),
+            );
+            if (file)
+              op = await open<any>(
+                await (await this.drive.get(file.id)).text(),
+                this.key,
+              );
+          }
           // Full erasure removes live patient rows before this history scan.
           // Retain only encrypted folder identities until the job completes,
           // so earlier categories/merged-source folders survive a restart.

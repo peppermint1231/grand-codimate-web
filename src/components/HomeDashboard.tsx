@@ -154,7 +154,15 @@ export function HomeDashboard({
           <h1>{user.name}님, 오늘의 상담을 시작하세요.</h1>
           <p>필요한 업무로 바로 이동하세요.</p>
         </div>
-        <CalendarDays aria-hidden="true" />
+        {allowed(user, "stats.read") && (
+          <button
+            className="home-calendar"
+            onClick={() => navigate("calendar")}
+          >
+            <CalendarDays size={26} aria-hidden="true" />
+            <span>캘린더</span>
+          </button>
+        )}
       </div>
       <div className="home-primary">
         {workspaceMenus
@@ -195,6 +203,7 @@ export function HomeDashboard({
       <div className="home-menu-grid">
         {workspaceMenus
           .slice(2)
+          .filter((m) => m.key !== "calendar")
           .filter((m) => m.key !== "stats" || allowed(user, "stats.read"))
           .map(({ key, label, detail, icon: Icon }) => (
             <button key={key} onClick={() => navigate(key)}>

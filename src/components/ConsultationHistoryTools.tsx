@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   canManageConsultation,
   consultationTimeInput,
@@ -10,6 +10,12 @@ export type ConsultationSend = (
   id?: string,
   rev?: number,
 ) => Promise<boolean>;
+const timeChangeReasons = [
+  "날짜 입력 오류",
+  "시간 입력 오류",
+  "실제 상담일시로 정정",
+  "이전 상담 기록 입력",
+];
 export function ConsultationHistoryTools({
   consult,
   user,
@@ -25,7 +31,9 @@ export function ConsultationHistoryTools({
 }) {
   const [editing, setEditing] = useState(false),
     [busy, setBusy] = useState(false),
+    [reason, setReason] = useState(""),
     [error, setError] = useState("");
+  const reasonInput = useRef<HTMLTextAreaElement>(null);
   if (!canManageConsultation(user, consult)) return null;
   const run = async (task: () => Promise<boolean>) => {
     setBusy(true);
@@ -44,7 +52,10 @@ export function ConsultationHistoryTools({
         <button
           type="button"
           disabled={disabled || busy}
-          onClick={() => setEditing(!editing)}
+          onClick={() => {
+            if (!editing) setReason("");
+            setEditing(!editing);
+          }}
         >
           날짜·시간 변경
         </button>
@@ -92,12 +103,56 @@ export function ConsultationHistoryTools({
               type="datetime-local"
               name="date"
               required
+              disabled={busy || disabled}
               defaultValue={consultationTimeInput(consult.createdAt)}
             />
           </label>
+          <div
+            className="consultation-reason-presets"
+            role="group"
+            aria-label="자주 쓰는 변경 사유"
+          >
+            {timeChangeReasons.map((preset) => (
+              <button
+                type="button"
+                key={preset}
+                disabled={busy || disabled}
+                aria-pressed={
+                  reason === preset || reason.startsWith(preset + "\n")
+                }
+                onClick={() => {
+                  const previous = timeChangeReasons.find(
+                    (p) => reason === p || reason.startsWith(p + "\n"),
+                  );
+                  const detail = previous
+                    ? reason.slice(previous.length).trimStart()
+                    : reason.trim();
+                  const next = preset + (detail ? "\n" + detail : "");
+                  if (next.length > 2000) {
+                    setError("변경 사유는 2,000자 이내로 입력하세요.");
+                    return;
+                  }
+                  setError("");
+                  setReason(next);
+                  reasonInput.current?.focus();
+                }}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
           <label className="field">
             변경 사유
-            <textarea name="reason" required maxLength={2000} />
+            <textarea
+              ref={reasonInput}
+              name="reason"
+              required
+              maxLength={2000}
+              disabled={busy || disabled}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="위에서 선택하거나 사유를 직접 입력하세요. 필요한 설명을 덧붙일 수 있습니다."
+            />
           </label>
           <p className="small">
             상담 실적의 날짜가 변경됩니다. 수납·환불일은 유지되며 관리자가 변경

@@ -37,7 +37,9 @@
       "src/components/ReleaseHistory.css",
       "src/data/releaseHistory.json",
       "src/components/MemberCard.tsx",
-      "src/components/MemberCard.css"
+      "src/components/MemberCard.css",
+      "src/core/profilePhoto.ts",
+      "src/lib/profilePhoto.ts"
     ],
     "commands": []
   },

@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { Clinic } from "../server/worker";
 import { Drive } from "../server/drive";
@@ -12,6 +13,11 @@ import {
 } from "../src/core/model";
 import { threeCatalogs } from "./fixtures/catalogs";
 const dbs: DatabaseSync[] = [];
+const profilePhoto =
+  "data:image/jpeg;base64," +
+  Buffer.from(
+    readFileSync(new URL("./fixtures/profile-photo.jpg", import.meta.url)),
+  ).toString("base64");
 afterEach(() => {
   vi.restoreAllMocks();
   dbs.splice(0).forEach((db) => db.close());
@@ -777,3 +783,112 @@ it.each([
     ).toEqual(job);
   },
 );
+
+it("stores only the caller's profile photo, preserves rights and keeps the photo through administrator edits", async () => {
+  const f = await fixture();
+  const saved = await f.request(f.standard, "/profile-photo", {
+    photo: profilePhoto,
+  });
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toEqual({ ok: true, photo: profilePhoto });
+  let state = (await (await f.request(f.standard, "/state")).json()) as any;
+  expect(state.user).toMatchObject({
+    id: f.standard.id,
+    role: "doctor",
+    permissionLevel: "standard",
+    profilePhoto,
+  });
+  expect(state.user.passwordHash).toBeUndefined();
+  expect(
+    state.state.users.find((u: User) => u.id === f.admin.id).profilePhoto,
+  ).toBeUndefined();
+  expect(
+    (
+      await f.request(f.admin, "/users", {
+        ...f.standard,
+        name: "바뀐 이름",
+        jobTitle: "진료의",
+      })
+    ).status,
+  ).toBe(200);
+  state = (await (await f.request(f.standard, "/state")).json()) as any;
+  expect(state.user).toMatchObject({ name: "바뀐 이름", profilePhoto });
+  expect(
+    (await f.request(f.standard, "/profile-photo", { photo: "" })).status,
+  ).toBe(200);
+  const account = await open<any>(
+    (
+      f.db
+        .prepare("SELECT value FROM secrets WHERE id=?")
+        .get("user:" + f.standard.id) as any
+    ).value,
+    f.key,
+  );
+  expect(account.profilePhoto).toBeUndefined();
+  expect(account.passwordHash).toBe(f.passwordHash);
+  expect(account.role).toBe("doctor");
+});
+
+it("rejects profile identity/permission overrides, unsafe formats, oversized photos and unauthenticated writes", async () => {
+  const f = await fixture();
+  const oversizedDimensions = Buffer.from(profilePhoto.split(",")[1], "base64");
+  const frame = oversizedDimensions.indexOf(Buffer.from([0xff, 0xc0]));
+  expect(frame).toBeGreaterThan(0);
+  oversizedDimensions.writeUInt16BE(2048, frame + 7);
+  for (const body of [
+    {
+      photo: "data:image/jpeg;base64," + oversizedDimensions.toString("base64"),
+    },
+    { photo: profilePhoto, id: f.admin.id },
+    { photo: profilePhoto, role: "admin" },
+    { photo: profilePhoto, permissionLevel: "admin" },
+    {
+      photo:
+        "data:image/svg+xml;base64," + Buffer.from("<svg/>").toString("base64"),
+    },
+    { photo: "https://example.com/photo.jpg" },
+    { photo: "data:image/jpeg;base64," + "a".repeat(50000) },
+    { photo: "data:image/jpeg;base64,AAAA" },
+    { photo: null },
+  ])
+    expect((await f.request(f.standard, "/profile-photo", body)).status).toBe(
+      400,
+    );
+  const unauthenticated = await f.clinic.fetch(
+    new Request("https://test.example/api/profile-photo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ photo: profilePhoto }),
+    }),
+  );
+  expect(unauthenticated.status).toBe(401);
+  const state = (await (await f.request(f.standard, "/state")).json()) as any;
+  expect(state.user.profilePhoto).toBeUndefined();
+});
+
+it("backs up profile photos with the encrypted account and keeps the previous photo when backup fails", async () => {
+  const f = await fixture(true);
+  const put = vi.spyOn(Drive.prototype, "put").mockResolvedValue({} as any);
+  expect(
+    (await f.request(f.standard, "/profile-photo", { photo: profilePhoto }))
+      .status,
+  ).toBe(200);
+  const [path, encrypted] = put.mock.calls.at(-1)!;
+  expect(path).toContain("/_codimate/accounts/" + f.standard.id + ".enc");
+  expect((await open<any>(encrypted as string, f.key)).profilePhoto).toBe(
+    profilePhoto,
+  );
+  put.mockRejectedValue(new Error("backup unavailable"));
+  expect(
+    (await f.request(f.standard, "/profile-photo", { photo: "" })).status,
+  ).toBe(503);
+  const account = await open<any>(
+    (
+      f.db
+        .prepare("SELECT value FROM secrets WHERE id=?")
+        .get("user:" + f.standard.id) as any
+    ).value,
+    f.key,
+  );
+  expect(account.profilePhoto).toBe(profilePhoto);
+});

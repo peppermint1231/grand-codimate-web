@@ -5279,6 +5279,9 @@ html.custom-pull-refresh {
 .consultation-exit-overlay { z-index: 220; }
 .consultation-exit-dialog { width: min(580px, calc(100vw - 32px)); max-height: 90dvh; overflow: auto; }
 .consultation-exit-dialog .button-row { gap: 10px; flex-wrap: wrap; }
+.consultation-reason-presets { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; }
+.consultation-reason-presets button { min-height:44px; padding:8px 12px; font-size:calc(14px * var(--ui-font-scale, 1)); }
+.consultation-reason-presets button[aria-pressed="true"] { background:var(--teal); border-color:var(--teal); color:#fff; }
 .consultation-payment { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .unpaid-badge { display: inline-block; padding: 5px 8px; border: 1px solid #ed9c88; border-radius: 7px; color: #a32b19; background: #fff0e9; font-size: .85em; white-space: normal; }
 

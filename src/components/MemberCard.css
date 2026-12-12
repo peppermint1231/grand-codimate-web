@@ -1,6 +1,11 @@
-.member-card {
+.member-profile {
   max-width: 540px;
-  background: linear-gradient(130deg, #123f3b, #22665b);
+}
+.member-card {
+  --member-start: #123f3b;
+  --member-end: #22665b;
+  max-width: 540px;
+  background: linear-gradient(130deg, var(--member-start), var(--member-end));
   color: #fff;
   border-radius: 18px;
   padding: 26px;
@@ -8,6 +13,33 @@
   box-shadow: 0 8px 24px #143c3820;
   position: relative;
   overflow: hidden;
+}
+.member-card[data-role="doctor"] {
+  --member-start: #19354f;
+  --member-end: #315a77;
+}
+.member-card[data-role="esthetician"] {
+  --member-start: #50374f;
+  --member-end: #75576d;
+}
+.member-card[data-role="desk"] {
+  --member-start: #524432;
+  --member-end: #766148;
+}
+.member-card[data-role="admin"] {
+  --member-start: #343d43;
+  --member-end: #54636a;
+}
+.member-card[data-role="doctor"]:after {
+  border-radius: 36px;
+  transform: rotate(35deg);
+}
+.member-card[data-role="esthetician"]:after {
+  border-radius: 50% 30% 50% 30%;
+}
+.member-card[data-role="desk"]:after {
+  border-radius: 60px;
+  transform: rotate(-20deg);
 }
 .member-card:after {
   content: "";
@@ -33,12 +65,12 @@
   font-weight: 400;
   letter-spacing: 0;
   margin-top: 4px;
-  color: #d5e9e0;
+  color: #edf3ef;
 }
 .member-seal {
   margin-left: auto;
   font-size: 10px;
-  border: 1px solid #96c0b5;
+  border: 1px solid #ffffff65;
   border-radius: 20px;
   padding: 6px 9px;
   white-space: nowrap;
@@ -50,6 +82,8 @@
   margin: 30px 0;
 }
 .member-initial {
+  flex-shrink: 0;
+  overflow: hidden;
   display: grid;
   place-items: center;
   background: #e7eee0;
@@ -58,6 +92,27 @@
   height: 76px;
   border-radius: 12px;
   font-size: 28px;
+}
+.member-initial img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.member-person > div:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.member-photo-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.member-photo-controls {
+  margin-bottom: 20px;
+}
+.member-footer span {
+  overflow-wrap: anywhere;
 }
 .member-card h3 {
   font-size: 28px;

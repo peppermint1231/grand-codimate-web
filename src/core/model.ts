@@ -40,6 +40,7 @@ export const permissions = [
 ] as const;
 export type Permission = (typeof permissions)[number];
 export interface User {
+  profilePhoto?: string;
   jobTitle?: string;
   mustChangePassword?: boolean;
   id: string;

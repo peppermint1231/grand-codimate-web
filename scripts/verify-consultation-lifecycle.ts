@@ -75,6 +75,7 @@ try {
   });
   page.on("dialog", (dialog) => dialog.accept());
   const commands: string[] = [];
+  let photoWrites = 0;
   const errors: string[] = [];
   page.on("pageerror", (e) => {
     errors.push(e.message);
@@ -86,11 +87,19 @@ try {
         ok: true,
         configured: true,
         mode: "local-development",
-        version: "0.18.41",
+        version: "0.18.43",
       },
       status = 200;
     if (path === "/api/guide-progress") json = { lessons: {} };
-    else if (path === "/api/state") json = { state, user, pending: 0 };
+    else if (path === "/api/profile-photo") {
+      const { photo } = route.request().postDataJSON();
+      photoWrites++;
+      user.profilePhoto = photo || undefined;
+      state.users = state.users.map((u) =>
+        u.id === user.id ? { ...u, profilePhoto: photo || undefined } : u,
+      );
+      json = { ok: true, photo };
+    } else if (path === "/api/state") json = { state, user, pending: 0 };
     else if (path === "/api/opinions") json = { opinions: [] };
     else if (path === "/api/calendar/closures") json = { dates: [] };
     else if (path === "/api/patients/search") {
@@ -135,6 +144,25 @@ try {
         .click();
     await button.click();
   };
+  await expect(
+    page
+      .locator(".home-heading")
+      .getByRole("button", { name: "캘린더", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.locator(".home-menu-grid").getByRole("button", { name: /캘린더/ }),
+  ).toHaveCount(1); // The recommendation menu retains its own calendar description.
+  await expect(page.locator(".home-menu-grid button")).toHaveCount(6);
+  await page.screenshot({ path: "artifacts/calendar/home-01843.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".home-calendar")).toBeVisible();
+  assert(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.screenshot({ path: "artifacts/calendar/home-mobile-01843.png" });
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await nav("캘린더");
   await page.getByLabel("기준 날짜").fill("2026-12-09");
   await page.locator(".wc-record.F").click();
@@ -158,6 +186,69 @@ try {
     .filter({ hasText: "보류" })
     .first()
     .click();
+  const exitDialog = page.getByRole("dialog", {
+    name: "상담을 마치고 이동할까요?",
+  });
+  const blockedUnload = () =>
+    page.evaluate(() => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+  assert.equal(await blockedUnload(), false);
+  const commandCount = commands.length;
+  await page
+    .getByRole("button", { name: "환자 상세로 돌아가기", exact: true })
+    .click();
+  await expect(page.locator(".consultation-header")).toHaveCount(0);
+  await expect(exitDialog).toHaveCount(0);
+  assert.equal(commands.length, commandCount);
+  const openHeld = async () => {
+    await nav("상담이력");
+    await page
+      .locator(".history-row")
+      .filter({ hasText: "보류" })
+      .first()
+      .click();
+  };
+  await openHeld();
+  await page
+    .getByRole("button", { name: "상담메모 열기", exact: true })
+    .click();
+  await page
+    .getByLabel("상담 메모", { exact: true })
+    .fill("저장하지 않은 변경");
+  await page
+    .getByRole("dialog", { name: "상담메모", exact: true })
+    .getByRole("button", { name: "닫기", exact: true })
+    .click();
+  assert.equal(await blockedUnload(), true);
+  await page
+    .getByRole("button", { name: "환자 상세로 돌아가기", exact: true })
+    .click();
+  await expect(exitDialog).toBeVisible();
+  await exitDialog
+    .getByRole("button", { name: "계속 상담하기", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "상담메모 열기", exact: true })
+    .click();
+  await expect(page.getByLabel("상담 메모", { exact: true })).toHaveValue(
+    "저장하지 않은 변경",
+  );
+  await page.getByLabel("상담 메모", { exact: true }).fill("");
+  await page
+    .getByRole("dialog", { name: "상담메모", exact: true })
+    .getByRole("button", { name: "닫기", exact: true })
+    .click();
+  assert.equal(await blockedUnload(), false);
+  await page
+    .getByRole("button", { name: "코디메이트 홈", exact: true })
+    .click();
+  await expect(page.locator(".clinic-home")).toBeVisible();
+  await expect(exitDialog).toHaveCount(0);
+  assert.equal(commands.length, commandCount);
+  await openHeld();
   await page.getByRole("button", { name: "그냥 닫기", exact: true }).click();
   await expect(page.locator(".consultation-header")).toHaveCount(0);
   assert(commands.includes("consultation.discardEmpty"));
@@ -166,9 +257,50 @@ try {
   await nav("설정");
   await page.getByRole("button", { name: "내 계정", exact: true }).click();
   await expect(page.getByLabel("내 직원증")).toContainText("상담실장");
+  const file = page.getByLabel("프로필 사진 파일");
+  await file.setInputFiles({
+    name: "invalid.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from("<svg/>"),
+  });
+  await expect(page.getByRole("alert")).toContainText("JPG");
+  await file.setInputFiles("tests/fixtures/profile-photo.jpg");
+  await expect(page.getByAltText("가상 직원 프로필 사진")).toBeVisible();
+  assert.equal(photoWrites, 0);
+  await page
+    .locator(".member-photo-actions")
+    .getByRole("button", { name: "취소", exact: true })
+    .click();
+  await expect(page.getByAltText("가상 직원 프로필 사진")).toHaveCount(0);
+  await file.setInputFiles("tests/fixtures/profile-photo.jpg");
+  await page.getByRole("button", { name: "사진 저장", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "프로필 사진을 저장했습니다.",
+  );
+  assert.equal(photoWrites, 1);
+  assert(user.profilePhoto?.startsWith("data:image/jpeg;base64,"));
+  assert(
+    Buffer.from(user.profilePhoto!.split(",")[1], "base64").length <= 32768,
+  );
+  await page.screenshot({ path: "artifacts/calendar/profile-01843.png" });
+  await page.getByRole("button", { name: "사진 삭제", exact: true }).click();
+  await page
+    .locator(".member-photo-actions")
+    .getByRole("button", { name: "취소", exact: true })
+    .click();
+  await expect(page.getByAltText("가상 직원 프로필 사진")).toBeVisible();
+  assert.equal(photoWrites, 1);
+  await page.getByRole("button", { name: "사진 삭제", exact: true }).click();
+  await page.getByRole("button", { name: "사진 저장", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "프로필 사진을 삭제했습니다.",
+  );
+  await expect(page.getByAltText("가상 직원 프로필 사진")).toHaveCount(0);
+  assert.equal(photoWrites, 2);
+  assert.equal(user.profilePhoto, undefined);
   assert.deepEqual(errors, []);
   console.log(
-    "Actual App: calendar edit/back, owner finalized editing, empty close and member card passed",
+    "Actual App: unchanged leave, dirty guard/revert, home calendar, photo preview/save/delete, edit/back and empty discard passed",
   );
 } finally {
   await browser.close();

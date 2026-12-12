@@ -2,6 +2,7 @@ import { ServerRetention, serverRetentionSchema } from "./serverRetention";
 import { retentionChanges } from "./consultationRetention";
 import { auditDeadline } from "../src/core/consultationLifecycle";
 import { PatientPurgeJobs, patientPurgeSchema } from "./patientPurge";
+import { validProfilePhoto } from "../src/core/profilePhoto";
 import {
   normalizedDeletionScope,
   deletionScopeSchema,
@@ -1608,6 +1609,18 @@ export class Clinic extends DurableObject<Env> {
     if (path.startsWith("/api/restore")) {
       await this.requirePurgeComplete();
     }
+    if (path === "/api/profile-photo" && req.method === "POST") {
+      const b = z
+        .object({ photo: z.string() })
+        .strict()
+        .parse(await body());
+      ensure(
+        validProfilePhoto(b.photo),
+        "프로필 사진은 32KB 이하, 가로·세로 320px 이하의 JPEG여야 합니다.",
+      );
+      await this.saveAccount({ ...user, profilePhoto: b.photo || undefined });
+      return json({ ok: true, photo: b.photo });
+    }
     if (path === "/api/password" && req.method === "POST") {
       const b = await body();
       const key = "password-attempt:" + user.id;
@@ -3210,6 +3223,7 @@ export class Clinic extends DurableObject<Env> {
       );
       const a: Account = {
         id,
+        profilePhoto: old?.profilePhoto,
         username: b.username,
         name: b.name,
         role: b.role,

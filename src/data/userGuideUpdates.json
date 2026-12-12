@@ -1,7 +1,7 @@
 {
   "start": {
-    "revision": "eb92749867566e9839ba",
-    "updatedIn": "0.18.42",
+    "revision": "e13c80a5b8a489857198",
+    "updatedIn": "0.18.43",
     "learningVersion": 1,
     "compatibleRevisions": [
       "0614d1348ddb103a64bb",
@@ -44,7 +44,9 @@
       "4a353a19eac180ec6770",
       "0f1d0f26fd5fc45a7692",
       "78d8cae881a74bf8c4ca",
-      "7cf20eee357c9ceaf619"
+      "7cf20eee357c9ceaf619",
+      "eb92749867566e9839ba",
+      "e306c92093bbb9e417f3"
     ],
     "stepIds": [
       "practice-1",
@@ -56,8 +58,8 @@
     ]
   },
   "find-patient": {
-    "revision": "b3943fd7aa7c847e5bf7",
-    "updatedIn": "0.18.41",
+    "revision": "ddc7df74e1b841a37da1",
+    "updatedIn": "0.18.43",
     "learningVersion": 1,
     "compatibleRevisions": [
       "d370886f99592569009d",
@@ -89,7 +91,9 @@
       "36f38f30131847b634cd",
       "76ee9f6338cb98943ce8",
       "492aa39840f092e16794",
-      "9b06e173783954d87606"
+      "9b06e173783954d87606",
+      "b3943fd7aa7c847e5bf7",
+      "462a18a2a47c1222668a"
     ],
     "stepIds": [
       "practice-1",
@@ -129,8 +133,8 @@
     ]
   },
   "quick-consult": {
-    "revision": "1b890206ebec6846f379",
-    "updatedIn": "0.18.41",
+    "revision": "51f49fe665b65dc571f6",
+    "updatedIn": "0.18.43",
     "learningVersion": 1,
     "compatibleRevisions": [
       "28161c62c4cc6a2957f3",
@@ -158,7 +162,8 @@
       "9c1dc5ce054db6b473b3",
       "6f7bc1fb89e9412ddf6d",
       "f30a2330480c0221a47a",
-      "04647c97413af8e2cef5"
+      "04647c97413af8e2cef5",
+      "1b890206ebec6846f379"
     ],
     "stepIds": [
       "practice-1",
@@ -207,8 +212,8 @@
     ]
   },
   "consult-start": {
-    "revision": "75953a35c785940dfab8",
-    "updatedIn": "0.18.41",
+    "revision": "84609d752e680b0b4e8a",
+    "updatedIn": "0.18.43",
     "learningVersion": 1,
     "compatibleRevisions": [
       "626da7a74542f54e89b7",
@@ -234,7 +239,8 @@
       "54ba60acfebc6b506c43",
       "03b30658621e214ed9dc",
       "9aae9d8d8a77566c31ee",
-      "8bc2b2d2c21c48b2ec83"
+      "8bc2b2d2c21c48b2ec83",
+      "75953a35c785940dfab8"
     ],
     "stepIds": [
       "practice-1",
@@ -245,8 +251,8 @@
     ]
   },
   "photos": {
-    "revision": "fbe7c842c646e44fc7bd",
-    "updatedIn": "0.18.40",
+    "revision": "36fad7b98878d771e894",
+    "updatedIn": "0.18.43",
     "learningVersion": 1,
     "compatibleRevisions": [
       "5f891ab582db300e0e40",
@@ -278,7 +284,8 @@
       "b21293565e9639e14790",
       "4f01fe819cb0025b05cf",
       "16213eec5e0a4287c165",
-      "6a71cc4f49641b0b1db8"
+      "6a71cc4f49641b0b1db8",
+      "fbe7c842c646e44fc7bd"
     ],
     "stepIds": [
       "practice-1",
@@ -528,8 +535,8 @@
     ]
   },
   "finish": {
-    "revision": "a409882acaf5a9a1dfdf",
-    "updatedIn": "0.18.42",
+    "revision": "4238d3d3172b08aacc05",
+    "updatedIn": "0.18.43",
     "learningVersion": 1,
     "compatibleRevisions": [
       "9f68f2ba7984f7881373",
@@ -553,7 +560,8 @@
       "625096c25e393f5b45aa",
       "1fb62bcc8e67b157af4d",
       "873fd0cebd129cd58b07",
-      "eb96e8455fb56cd2f71a"
+      "eb96e8455fb56cd2f71a",
+      "a409882acaf5a9a1dfdf"
     ],
     "stepIds": [
       "practice-1",
@@ -651,8 +659,8 @@
     ]
   },
   "recovery": {
-    "revision": "57f0613fca3259717b43",
-    "updatedIn": "0.18.40",
+    "revision": "f0d657ed76a1389bc0a5",
+    "updatedIn": "0.18.43",
     "learningVersion": 1,
     "compatibleRevisions": [
       "0cb1ed500f9abf18e516",
@@ -683,15 +691,16 @@
       "2a2fda7c3f358e9f355b",
       "ae0cbd6f2fac9ec8f46f",
       "49bbc4f6b12a6855cf23",
-      "db33354f638cf409d750"
+      "db33354f638cf409d750",
+      "57f0613fca3259717b43"
     ],
     "stepIds": [
       "practice-1"
     ]
   },
   "catalog-basics": {
-    "revision": "20ae533791e19288bc44",
-    "updatedIn": "0.18.40",
+    "revision": "eea8a83a71c1b6df6bbb",
+    "updatedIn": "0.18.43",
     "learningVersion": 1,
     "compatibleRevisions": [
       "0d1797d9ae2c118913e5",
@@ -721,7 +730,8 @@
       "f5faff0a75d2859246a1",
       "bb75b42c64c0cd9e5991",
       "5440d8b94f6891e05ed3",
-      "173e39a4b79c318656eb"
+      "173e39a4b79c318656eb",
+      "20ae533791e19288bc44"
     ],
     "stepIds": [
       "practice-1",
@@ -731,8 +741,8 @@
     ]
   },
   "product": {
-    "revision": "43d0200f5e1c1639c9c4",
-    "updatedIn": "0.18.40",
+    "revision": "508aa3f743c9908db9d4",
+    "updatedIn": "0.18.43",
     "learningVersion": 1,
     "compatibleRevisions": [
       "ba508439b9963cec54dc",
@@ -763,7 +773,8 @@
       "3dec674b6e57d533e687",
       "c9f8afe57a3f566b11cb",
       "a43d103aec16810b5811",
-      "1e4d7184600b5ac3a2de"
+      "1e4d7184600b5ac3a2de",
+      "43d0200f5e1c1639c9c4"
     ],
     "stepIds": [
       "practice-1",
@@ -817,8 +828,8 @@
     ]
   },
   "catalog-bulk": {
-    "revision": "ec6c69dd31f5ed88bf5a",
-    "updatedIn": "0.18.40",
+    "revision": "90becf9d8fd2c7aabf24",
+    "updatedIn": "0.18.43",
     "learningVersion": 1,
     "compatibleRevisions": [
       "5a6f7f9677bf1dabb9b9",
@@ -849,7 +860,8 @@
       "9650195d966a3c2c6fc3",
       "f58bd64244a401b3ecc2",
       "483b13bdfd6fdbabe114",
-      "494ae58b63586e63133a"
+      "494ae58b63586e63133a",
+      "ec6c69dd31f5ed88bf5a"
     ],
     "stepIds": [
       "practice-1",
@@ -863,8 +875,8 @@
     ]
   },
   "homepage": {
-    "revision": "c796736631f88aa781a7",
-    "updatedIn": "0.18.40",
+    "revision": "5015df3f8bacd41f63e3",
+    "updatedIn": "0.18.43",
     "learningVersion": 1,
     "compatibleRevisions": [
       "ef0a7f7ff024a270f266",
@@ -898,7 +910,8 @@
       "d66f23be763389ead343",
       "5a6e1ba0556eb6d73b67",
       "040f8384f456e97868d3",
-      "47ad93add81b142ef464"
+      "47ad93add81b142ef464",
+      "c796736631f88aa781a7"
     ],
     "stepIds": [
       "practice-1",
@@ -1025,8 +1038,8 @@
     ]
   },
   "accounts": {
-    "revision": "3397101ef4364d5c7a5b",
-    "updatedIn": "0.18.41",
+    "revision": "a8bdcbeff731b93d11b3",
+    "updatedIn": "0.18.43",
     "learningVersion": 1,
     "compatibleRevisions": [
       "80d1725f03c41bf52d50",
@@ -1056,7 +1069,9 @@
       "1637b660c365e13da203",
       "fd2fb872159fa127c535",
       "f9f3edd636fccd98ceed",
-      "52b7b2f09b6de0b0ebc3"
+      "52b7b2f09b6de0b0ebc3",
+      "3397101ef4364d5c7a5b",
+      "fa1f09305362d79b96e8"
     ],
     "stepIds": [
       "practice-1",
@@ -1121,8 +1136,8 @@
     ]
   },
   "operations": {
-    "revision": "bcc305821389ee451fcf",
-    "updatedIn": "0.18.42",
+    "revision": "432345484bde297b4615",
+    "updatedIn": "0.18.43",
     "learningVersion": 1,
     "compatibleRevisions": [
       "7596900bd2c252d35b1e",
@@ -1162,7 +1177,8 @@
       "dab50ae768ff466be629",
       "f16b4f1d95a98046fd63",
       "a70f285291e5cd0c319a",
-      "cdc2e055a4c0fef0ac3c"
+      "cdc2e055a4c0fef0ac3c",
+      "bcc305821389ee451fcf"
     ],
     "stepIds": [
       "practice-1",

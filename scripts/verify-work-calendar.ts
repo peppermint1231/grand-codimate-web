@@ -124,11 +124,27 @@ try {
     await page.locator('input[name="date"]').fill("2026-12-08T10:30");
     await page.getByRole("button", { name: "변경 저장", exact: true }).click();
     assert(!(await page.evaluate(() => (window as any).sent)));
-    await page.locator('textarea[name="reason"]').fill("입력 시각 정정");
+    const reason = page.locator('textarea[name="reason"]');
+    await expect(reason).toHaveValue("");
+    await page
+      .getByRole("button", { name: "시간 입력 오류", exact: true })
+      .click();
+    await expect(reason).toHaveValue("시간 입력 오류");
+    await reason.fill("시간 입력 오류\n실제 시작 시각 확인");
+    await page
+      .getByRole("button", { name: "실제 상담일시로 정정", exact: true })
+      .click();
+    await expect(reason).toHaveValue(
+      "실제 상담일시로 정정\n실제 시작 시각 확인",
+    );
     await page.getByRole("button", { name: "변경 저장", exact: true }).click();
     assert.equal(
       (await page.evaluate(() => (window as any).sent))[0],
       "consultation.reschedule",
+    );
+    assert.equal(
+      (await page.evaluate(() => (window as any).sent))[1].reason,
+      "실제 상담일시로 정정\n실제 시작 시각 확인",
     );
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.getByRole("button", { name: "닫기", exact: true }).click();

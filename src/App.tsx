@@ -4639,7 +4639,7 @@ function ConsultationView({
               }
             : undefined
         }
-        enabled={!readonly && !c.cancelled && (c.status === "H" || dirty)}
+        enabled={!readonly && !c.cancelled && (dirty || adding || pasting)}
         pending={c.status === "H"}
         canSucceed={
           !sourceInvalid && (c.kind === "interim" || quote.lines.length > 0)
@@ -8243,7 +8243,16 @@ function SettingsView({
       </div>
       {activeTab === "account" && (
         <div className="card">
-          <MemberCard user={s.users.find((u) => u.id === user.id) || user} />
+          <MemberCard
+            user={s.users.find((u) => u.id === user.id) || user}
+            savePhoto={async (photo) => {
+              await api("/profile-photo", {
+                method: "POST",
+                body: JSON.stringify({ photo }),
+              });
+              await refresh();
+            }}
+          />
           <div className="button-row">
             <button onClick={onPasswordChange}>비밀번호 변경</button>
             <button onClick={onLogout}>

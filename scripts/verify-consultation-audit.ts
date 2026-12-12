@@ -117,7 +117,7 @@ try {
       const el = document.createElement("main");
       el.id = "audit-test";
       el.style.cssText = "max-width:1180px;margin:auto;padding:20px";
-      document.body.append(el);
+      document.body.appendChild(el);
       const w = window as any;
       w.fixture = { state, user };
       w.commands = [];

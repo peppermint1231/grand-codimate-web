@@ -692,7 +692,9 @@
       "src/components/ConsultationAudit.tsx",
       "src/core/consultationLifecycle.ts",
       "server/consultationRetention.ts",
-      "server/serverRetention.ts"
+      "server/serverRetention.ts",
+      "src/components/ConsultationAudit.css",
+      "src/core/consultationAuditView.ts"
     ],
     "commands": []
   },

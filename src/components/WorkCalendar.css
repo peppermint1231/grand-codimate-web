@@ -1,0 +1,270 @@
+.work-calendar {
+  max-width: 1440px;
+  margin: auto;
+  min-width: 0;
+}
+.wc-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.wc-toolbar h1 {
+  font-size: 24px;
+  margin: 0;
+}
+.wc-toolbar input {
+  width: auto;
+}
+.wc-summary {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px solid #dce5dd;
+  border-radius: 12px;
+  background: #fff;
+  margin-bottom: 12px;
+}
+.wc-summary small {
+  font-size: 14px;
+}
+.wc-legend {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+.wc-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.work-calendar .P {
+  background: #e5f1e9;
+  border-color: #bed8c8;
+}
+.work-calendar .H {
+  background: #fbf4df;
+  border-color: #e9dcae;
+}
+.work-calendar .F {
+  background: #fce9e5;
+  border-color: #edc3ba;
+}
+.wc-filters {
+  margin-bottom: 12px;
+}
+.wc-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+}
+.wc-week > section,
+.wc-day > section {
+  min-width: 0;
+  border: 1px solid #dce5dd;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+.wc-day-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid #e1e7df;
+  border-radius: 0;
+  background: #f6f8f2;
+  padding: 12px 10px;
+  font-size: 15px;
+}
+.wc-day-heading strong {
+  font-size: 14px;
+}
+.wc-day-heading small {
+  font-size: 12px;
+}
+.wc-holiday {
+  color: #a64b40;
+  min-height: 16px;
+  display: block;
+}
+.wc-scroll {
+  height: 368px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  padding: 8px;
+  outline-offset: -3px;
+}
+.wc-record {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+  width: 100%;
+  padding: 10px 9px;
+  border: 1px solid;
+  border-radius: 9px;
+  margin-bottom: 8px;
+  text-align: left;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: #26483f;
+}
+.wc-record > span:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.wc-record em {
+  font-style: normal;
+  font-size: 12px;
+}
+.wc-record small {
+  font-size: 12px;
+}
+.wc-record.cancelled {
+  background: #f0f0ed;
+  border-color: #ddd;
+  color: #777;
+}
+.wc-empty {
+  color: #737d74;
+  text-align: center;
+  font-size: 14px;
+  padding: 15px 0;
+}
+.wc-day {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.wc-day h3 {
+  font-size: 17px;
+  margin: 0;
+  padding: 14px;
+  background: #f6f8f2;
+}
+.wc-day .wc-scroll {
+  height: 440px;
+}
+.wc-day .wc-record {
+  font-size: 16px;
+  padding: 13px;
+}
+.wc-day .wc-record small {
+  font-size: 14px;
+}
+.wc-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.wc-month > button {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 110px;
+  padding: 10px;
+  font-size: 14px;
+}
+.wc-month small {
+  font-size: 12px;
+}
+.wc-weekday {
+  text-align: center;
+  padding: 8px;
+}
+.wc-today {
+  outline: 2px solid #277465;
+  outline-offset: -2px;
+}
+.wc-year {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.wc-year > button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 20px;
+  gap: 10px;
+}
+.wc-year h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.wc-detail .consultation-history-tools {
+  margin-top: 12px;
+}
+.wc-detail {
+  max-height: 85vh;
+  overflow-y: auto;
+}
+.work-calendar button:focus-visible {
+  outline: 3px solid #237768;
+  outline-offset: 1px;
+}
+@media (max-width: 1000px) {
+  .wc-week {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wc-week .wc-scroll {
+    height: 300px;
+  }
+  .wc-year {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .wc-day,
+  .wc-week {
+    grid-template-columns: 1fr;
+  }
+  .wc-day .wc-scroll {
+    height: 340px;
+  }
+  .wc-month {
+    gap: 2px;
+  }
+  .wc-month > button {
+    padding: 5px;
+    font-size: 12px;
+    min-height: 100px;
+  }
+  .wc-month small {
+    font-size: 10px;
+    overflow-wrap: anywhere;
+  }
+  .wc-month strong span {
+    display: none;
+  }
+  .wc-year {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wc-toolbar .button-row {
+    flex-wrap: wrap;
+  }
+  .wc-legend {
+    margin-left: 0;
+  }
+}
+
+.work-calendar button[aria-pressed="true"] {
+  background: #1a6258;
+  color: #fff;
+  border-color: #1a6258;
+}

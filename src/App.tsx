@@ -1,3 +1,12 @@
+import { WorkCalendar } from "./components/WorkCalendar";
+import { MemberCard } from "./components/MemberCard";
+import { ConsultationAudit } from "./components/ConsultationAudit";
+import { ConsultationHistoryTools } from "./components/ConsultationHistoryTools";
+import {
+  canManageConsultation,
+  isEmptyConsultation,
+} from "./core/consultationLifecycle";
+import { CalendarDays } from "lucide-react";
 import { ReleaseHistory } from "./components/ReleaseHistory";
 import { BrandMark } from "./components/BrandMark";
 import {
@@ -6,6 +15,7 @@ import {
 } from "./components/PatientDeletionDialog";
 import {
   searchConsultations,
+  consultationDay,
   emptyConsultationSearch,
 } from "./core/consultationSearch";
 import {
@@ -369,6 +379,10 @@ export function App() {
   const [historyPage, setHistoryPage] = useState(0);
   const [historySelection, setHistorySelection] = useState<string[]>([]);
   const [historySelecting, setHistorySelecting] = useState(false);
+  const [calendarOrigin, setCalendarOrigin] = useState(false);
+  useEffect(() => {
+    if (page !== "calendar" && page !== "consult") setCalendarOrigin(false);
+  }, [page]);
   const [historyDeleting, setHistoryDeleting] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>("all");
   useEffect(() => {
@@ -997,20 +1011,17 @@ export function App() {
         : health.driveConnected
           ? "OneDrive 연결됨"
           : "OneDrive 연결 필요";
-  const selectedHistory = historyConsultations.filter((c) =>
+  const manageableHistory = historyConsultations.filter(
+    (c) => !!user && canManageConsultation(user, c),
+  );
+  const selectedHistory = manageableHistory.filter((c) =>
     historySelection.includes(c.id),
   );
   const deleteHistory = () => {
-    if (
-      historyDeleting ||
-      !user ||
-      !isAdministrator(user) ||
-      !selectedHistory.length
-    )
-      return;
+    if (historyDeleting || !user || !selectedHistory.length) return;
     if (
       !window.confirm(
-        `선택한 상담이력 ${selectedHistory.length}건을 삭제할까요? 상담이력과 바로상담 목록에서 제외됩니다. 수납·환불·서명 원본 및 통계는 보존되며, 계약 취소나 환불이 자동으로 처리되지는 않습니다.`,
+        `선택한 상담이력 ${selectedHistory.length}건을 삭제할까요? 상담이력과 바로상담 목록에서 제외됩니다. 30일 동안 관리자만 복구할 수 있고 이후 서버 본문·사진은 자동 영구삭제됩니다. 수납·환불·서명 및 OneDrive 백업은 보존됩니다. 계약 취소나 환불은 별도입니다.`,
       )
     )
       return;
@@ -1571,6 +1582,7 @@ export function App() {
           ["quick", "바로상담", HeartHandshake],
           ["patients", "환자목록", Users],
           ["consultations", "상담이력", ClipboardList],
+          ["calendar", "캘린더", CalendarDays],
           ["stats", "통계", BarChart3],
           ["catalog", "단가표 관리", FileSpreadsheet],
           ["discovery", "맞춤 시술 찾기", HeartHandshake],
@@ -1611,6 +1623,7 @@ export function App() {
                     quick: "바로상담",
                     patients: "환자",
                     consultations: "상담이력",
+                    calendar: "캘린더",
                     stats: "통계",
                     catalog: "단가표",
                     discovery: "시술찾기",
@@ -1726,10 +1739,23 @@ export function App() {
               <ReleaseHistory />
             </div>
 
-            <button className="header-opinions" aria-label="의견 요청 알림" title="의견 요청 알림" onClick={() => openOpinion()}>
+            <button
+              className="header-opinions"
+              aria-label="의견 요청 알림"
+              title="의견 요청 알림"
+              onClick={() => openOpinion()}
+            >
               <Bell size={20} />
-              {(state.opinions.filter((o) => o.toId === user.id && !hasOpinionAnswer(o)).length + unreadReplies.length) > 0 && (
-                <span className="header-opinion-count">{state.opinions.filter((o) => o.toId === user.id && !hasOpinionAnswer(o)).length + unreadReplies.length}</span>
+              {state.opinions.filter(
+                (o) => o.toId === user.id && !hasOpinionAnswer(o),
+              ).length +
+                unreadReplies.length >
+                0 && (
+                <span className="header-opinion-count">
+                  {state.opinions.filter(
+                    (o) => o.toId === user.id && !hasOpinionAnswer(o),
+                  ).length + unreadReplies.length}
+                </span>
               )}
             </button>
           </div>
@@ -2124,7 +2150,7 @@ export function App() {
                   </button>
                 ))}
               </div>
-              {isAdministrator(user) && (
+              {manageableHistory.length > 0 && (
                 <div className="history-selection-bar">
                   <button
                     disabled={historyDeleting}
@@ -2138,29 +2164,27 @@ export function App() {
                   {historySelecting && (
                     <>
                       <button
-                        disabled={
-                          historyDeleting || !historyConsultations.length
-                        }
+                        disabled={historyDeleting || !manageableHistory.length}
                         onClick={() =>
                           setHistorySelection(
                             selectedHistory.length ===
-                              Math.min(100, historyConsultations.length)
+                              Math.min(100, manageableHistory.length)
                               ? []
-                              : historyConsultations
+                              : manageableHistory
                                   .slice(0, 100)
                                   .map((c) => c.id),
                           )
                         }
                       >
                         {selectedHistory.length ===
-                          Math.min(100, historyConsultations.length) &&
+                          Math.min(100, manageableHistory.length) &&
                         selectedHistory.length
                           ? "전체 선택 해제"
                           : "전체 선택"}
                       </button>
                       <span>
                         {selectedHistory.length}건 선택
-                        {historyConsultations.length > 100
+                        {manageableHistory.length > 100
                           ? " · 검색 결과 중 최대 100건"
                           : ""}
                       </span>
@@ -2218,14 +2242,14 @@ export function App() {
                         setTab("consult");
                       }}
                     >
-                      {isAdministrator(user) && historySelecting && (
+                      {canManageConsultation(user, c) && historySelecting && (
                         <label
                           className="history-select"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <input
                             type="checkbox"
-                            aria-label={`${c.patient.name} ${c.createdAt.slice(0, 10)} 상담 선택`}
+                            aria-label={`${c.patient.name} ${consultationDay(c.createdAt)} 상담 선택`}
                             checked={selectedHistory.some((x) => x.id === c.id)}
                             disabled={
                               historyDeleting ||
@@ -2250,7 +2274,7 @@ export function App() {
                           </span>
                         )}
                         <small>
-                          {c.createdAt.slice(0, 10)} · {c.category}
+                          {consultationDay(c.createdAt)} · {c.category}
                         </small>
                       </span>
                       <ConsultationOwner
@@ -2275,6 +2299,23 @@ export function App() {
               </div>
             </>
           )}
+          <div hidden={page !== "calendar"}>
+            <WorkCalendar
+              state={state}
+              user={user}
+              send={send}
+              active={page === "calendar"}
+              open={(c) =>
+                requestNavigation(() => {
+                  setCalendarOrigin(true);
+                  setConsultId(c.id);
+                  setPatientId(c.patientId);
+                  setTab("consult");
+                  setPage("consult");
+                })
+              }
+            />
+          </div>
           {page === "consult" && consult && (
             <ConsultationView
               key={consult.id + "-" + consult.rev}
@@ -2287,6 +2328,12 @@ export function App() {
               send={send}
               work={work}
               back={() => {
+                if (calendarOrigin) {
+                  setPage("calendar");
+                  setConsultId("");
+                  setPatientId("");
+                  return;
+                }
                 setPage(
                   pendingPatientIds.has(consult.patientId)
                     ? "quick"
@@ -2344,7 +2391,9 @@ export function App() {
             ))}
           {page === "settings" && (
             <SettingsView
-              initialTab={trainingMode && tab === "device" ? "device" : undefined}
+              initialTab={
+                trainingMode && tab === "device" ? "device" : undefined
+              }
               state={state}
               user={user}
               send={send}
@@ -2360,10 +2409,19 @@ export function App() {
               deviceStorage={
                 <div className="card">
                   <h3>연결 상태 · 복구 자료</h3>
-                  <p className="sync" role="status"><Cloud size={16} />{syncLabel}</p>
+                  <p className="sync" role="status">
+                    <Cloud size={16} />
+                    {syncLabel}
+                  </p>
                   <div className="button-row">
-                    <button onClick={() => setModal("recovery")}>복구 자료</button>
-                    {pending.length > 0 && <button onClick={sync}>전송 재시도 ({pending.length}건)</button>}
+                    <button onClick={() => setModal("recovery")}>
+                      복구 자료
+                    </button>
+                    {pending.length > 0 && (
+                      <button onClick={sync}>
+                        전송 재시도 ({pending.length}건)
+                      </button>
+                    )}
                   </div>
                   <h3>이 기기의 오프라인 보관</h3>
                   <p>
@@ -3836,7 +3894,7 @@ function PatientDetail({
                         <b>
                           {c.category} · {consultationKind(c)}
                         </b>
-                        <small>{c.createdAt.slice(0, 10)}</small>
+                        <small>{consultationDay(c.createdAt)}</small>
                       </span>
                       <div className="history-photo-owner">
                         <ConsultationCover photos={c.photos} />
@@ -4292,12 +4350,8 @@ function ConsultationView({
       source.kind === "interim" ||
       source.patientId !== c.patientId ||
       source.category !== c.category);
-  const readonly =
-    !!c.historyDeletedAt ||
-    !(
-      isAdministrator(user) ||
-      (c.status === "H" && !c.cancelled && c.ownerId === user.id)
-    );
+  const readonly = !canManageConsultation(user, c);
+  const [revisionReason, setRevisionReason] = useState("");
   const [categoryMode, setCategoryMode] =
     useState<CatalogCategoryMode>("concern");
   const categoryCatalog = useMemo(
@@ -4388,7 +4442,7 @@ function ConsultationView({
     !draft.quote.reason.trim()
       ? "할인·임의 가격 책정 사유를 입력하세요."
       : "") ||
-    (c.status !== "H" && dirty && !readonly && !draft.quote.reason.trim()
+    (c.status !== "H" && dirty && !readonly && !revisionReason.trim()
       ? "확정 상담 수정 사유를 입력하세요."
       : "");
   const [draftReady, setDraftReady] = useState(false);
@@ -4459,7 +4513,7 @@ function ConsultationView({
           draft.photoLayout === "manual" ? draft.photoColumns : undefined,
         ),
         photoLayout: draft.photoLayout || "auto",
-        reason: draft.quote.reason,
+        reason: c.status !== "H" ? revisionReason : draft.quote.reason,
         catalogVersion: draft.catalogVersion,
         catalogVersions: draft.catalogVersions,
       },
@@ -4525,6 +4579,7 @@ function ConsultationView({
     .filter(
       (x) =>
         x.id !== c.id &&
+        !x.historyDeletedAt &&
         x.patientId === c.patientId &&
         x.category === c.category,
     )
@@ -4564,6 +4619,26 @@ function ConsultationView({
   return (
     <>
       <ConsultationExit
+        discard={
+          !readonly &&
+          !dirty &&
+          draftReady &&
+          !adding &&
+          !pasting &&
+          isEmptyConsultation(c, s)
+            ? async () => {
+                const ok = await send(
+                  "consultation.discardEmpty",
+                  {},
+                  c.id,
+                  c.rev,
+                );
+                if (ok && vaultEnabled())
+                  await vaultWrite("draft:" + c.id, null);
+                return ok;
+              }
+            : undefined
+        }
         enabled={!readonly && !c.cancelled && (c.status === "H" || dirty)}
         pending={c.status === "H"}
         canSucceed={
@@ -4637,7 +4712,7 @@ function ConsultationView({
           <p>
             {consultationKind(c)} · {c.category} · {sexLabel(c.patient.sex)} ·{" "}
             {c.patient.dob ? `${age(c.patient.dob)}세` : "생년월일 미입력"} ·{" "}
-            {c.createdAt.slice(0, 10)}
+            {consultationDay(c.createdAt)}
           </p>
           <ConsultationOwner
             state={s}
@@ -4647,6 +4722,21 @@ function ConsultationView({
             disabled={dirty}
           />
         </div>
+        {!readonly && !dirty && isEmptyConsultation(c, s) && (
+          <button
+            disabled={adding || pasting || !draftReady}
+            onClick={() =>
+              work(async () => {
+                if (await send("consultation.discardEmpty", {}, c.id, c.rev)) {
+                  if (vaultEnabled()) await vaultWrite("draft:" + c.id, null);
+                  back();
+                }
+              })
+            }
+          >
+            그냥 닫기
+          </button>
+        )}
         {c.quickStarted && c.status === "H" && !c.cancelled && !readonly && (
           <button
             className="danger"
@@ -4665,6 +4755,24 @@ function ConsultationView({
           보류·변경 저장
         </button>
       </header>
+      {c.status !== "H" && !readonly && (
+        <label className="field">
+          상담 수정 사유
+          <input
+            value={revisionReason}
+            maxLength={2000}
+            onChange={(e) => setRevisionReason(e.target.value)}
+            placeholder="확정된 상담을 수정할 때 사유를 입력하세요"
+          />
+        </label>
+      )}
+      <ConsultationHistoryTools
+        consult={c}
+        user={user}
+        send={send}
+        disabled={dirty || adding || pasting}
+        deleted={back}
+      />
       {c.sourceConsultationId && c.kind !== "initial" && (
         <div className="followup-preview" aria-label="기준 상담 정보">
           <strong>{consultationKind(c)}의 기준 상담</strong>
@@ -6041,7 +6149,7 @@ function ConsultationView({
                             ? "중간상담을 완료할까요? 기존 패키지 진행 상태는 유지됩니다."
                             : c.kind === "renewal"
                               ? "기존 패키지를 완료하고 이 연장상담을 진행 중으로 확정할까요?"
-                              : "성공 확정 후 원문 수정·취소는 관리자만 가능합니다. 확정할까요?",
+                              : "성공 확정 후 본인 또는 관리자가 사유를 남기고 수정할 수 있습니다. 확정할까요?",
                         )
                       )
                         return;
@@ -6082,7 +6190,7 @@ function ConsultationView({
                             ? "연장하지 않고 기존 패키지를 완료로 표시할까요?"
                             : c.kind === "interim"
                               ? "중간상담을 중단할까요? 기존 패키지 진행 상태는 유지됩니다."
-                              : "실패 확정 후 수정은 관리자만 가능합니다.",
+                              : "실패 확정 후 본인 또는 관리자가 사유를 남기고 수정할 수 있습니다.",
                         )
                       )
                         return;
@@ -8080,13 +8188,14 @@ function SettingsView({
   health: any;
 }) {
   const [tab, setTab] = useState(
-      initialTab || (isAdministrator(user)
-        ? "grade"
-        : canUseExecutiveFeatures(user)
-          ? "consent"
-          : allowed(user, "catalog.edit")
-            ? "exchange"
-            : "device"),
+      initialTab ||
+        (isAdministrator(user)
+          ? "grade"
+          : canUseExecutiveFeatures(user)
+            ? "consent"
+            : allowed(user, "catalog.edit")
+              ? "exchange"
+              : "device"),
     ),
     [account, setAccount] = useState<User | undefined>(),
     [accountNotice, setAccountNotice] = useState(""),
@@ -8134,11 +8243,13 @@ function SettingsView({
       </div>
       {activeTab === "account" && (
         <div className="card">
-          <h3>내 계정</h3>
-          <p>
-            {user.name} · {user.username}
-          </p>
-          <div className="button-row"><button onClick={onPasswordChange}>비밀번호 변경</button><button onClick={onLogout}><LogOut size={17} /> 로그아웃</button></div>
+          <MemberCard user={s.users.find((u) => u.id === user.id) || user} />
+          <div className="button-row">
+            <button onClick={onPasswordChange}>비밀번호 변경</button>
+            <button onClick={onLogout}>
+              <LogOut size={17} /> 로그아웃
+            </button>
+          </div>
           <p className="small">
             현재 비밀번호 확인 후 12자 이상으로 변경합니다. 다른 기기의 로그인은
             해제됩니다.
@@ -8155,12 +8266,15 @@ function SettingsView({
         />
       )}
       {activeTab === "audit" && isAdministrator(user) && (
-        <AdministrationReview
-          state={s}
-          user={user}
-          work={work}
-          refresh={refresh}
-        />
+        <>
+          <ConsultationAudit state={s} user={user} send={send} />
+          <AdministrationReview
+            state={s}
+            user={user}
+            work={work}
+            refresh={refresh}
+          />
+        </>
       )}
       {activeTab === "updates" && (
         <form
@@ -8265,6 +8379,7 @@ function SettingsView({
                     body: JSON.stringify({
                       ...account,
                       name: d.get("name"),
+                      jobTitle: d.get("jobTitle"),
                       username: d.get("username"),
                     }),
                   });
@@ -8280,6 +8395,14 @@ function SettingsView({
             >
               <Field label="이름">
                 <input name="name" defaultValue={account.name} required />
+              </Field>
+              <Field label="직급 (직원증 표시)">
+                <input
+                  name="jobTitle"
+                  defaultValue={account.jobTitle || ""}
+                  maxLength={60}
+                  placeholder="예: 실장, 팀장"
+                />
               </Field>
               <Field label="아이디">
                 <input

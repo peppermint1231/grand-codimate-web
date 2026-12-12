@@ -35,6 +35,12 @@ export const workspaceMenus = [
     icon: ClipboardList,
   },
   {
+    key: "calendar",
+    label: "캘린더",
+    detail: "일간·주간·월간·연간 상담 보기",
+    icon: CalendarDays,
+  },
+  {
     key: "discovery",
     label: "맞춤 시술 찾기",
     detail: "상담 요청 · 캘린더 · 추천기",

@@ -283,7 +283,7 @@ it("requires a discount reason and blocks stale or foreign saves", async () => {
   ).rejects.toThrow("다른 기기");
 });
 it.each(["P", "F"] as const)(
-  "owner can finalize %s once and cannot edit the finalized quote",
+  "owner can finalize %s once and edit with a recorded reason",
   async (status) => {
     let s = await applyCommand(
       await fixture(),
@@ -307,7 +307,11 @@ it.each(["P", "F"] as const)(
           3,
         ),
       ),
-    ).rejects.toThrow("권한");
+    ).resolves.toMatchObject({
+      consultations: [
+        expect.objectContaining({ rev: 4, status, reason: "수정" }),
+      ],
+    });
     await expect(
       applyCommand(
         s,

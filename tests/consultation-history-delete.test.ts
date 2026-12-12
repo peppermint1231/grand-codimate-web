@@ -28,13 +28,18 @@ async function fixture() {
     });
   return s;
 }
-it("only administrators can delete history, even the consultation owner cannot", async () => {
+it("allows the owner and administrator, denies unrelated staff", async () => {
   const s = await fixture();
-  await expect(run(s, [{ id: "first", rev: 1 }], staff)).rejects.toThrow(
-    "관리자",
-  );
+  await expect(
+    run(s, [{ id: "first", rev: 1 }], { ...staff, id: "other" }),
+  ).rejects.toThrow("담당 상담자");
+  expect(
+    (await run(s, [{ id: "first", rev: 1 }], staff)).consultations[0]
+      .historyDeletedBy,
+  ).toBe("staff");
   expect(s.consultations[0].historyDeletedAt).toBeUndefined();
 });
+
 it("removes selected history with actor and patient audit while preserving clinical, signed and financial records", async () => {
   const s = await fixture();
   s.consultations[0].memo = "보존할 상담";

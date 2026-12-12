@@ -1,4 +1,11 @@
 import {
+  isEmptyConsultation,
+  canManageConsultation,
+  canRestoreConsultation,
+  consultationAudit,
+  parseConsultationTime,
+} from "./consultationLifecycle";
+import {
   deletionItemsSchema,
   deletionScopeSchema,
   normalizedDeletionScope,
@@ -778,13 +785,17 @@ export async function applyCommand(
   };
   const consultation = () => {
     const c = find(s.consultations);
+    ensure(
+      !c.historyDeletedAt || cmd.type === "consultation.historyRestore",
+      "삭제된 상담은 변경할 수 없습니다",
+      409,
+    );
     patientId = c.patientId;
     return c;
   };
   const edit = (c: Consultation) =>
     ensure(
-      isAdministrator(user) ||
-        (c.ownerId === user.id && c.status === "H" && !c.cancelled),
+      canManageConsultation(user, c),
       "이 상담을 수정할 권한이 없습니다",
       403,
     );
@@ -1333,7 +1344,8 @@ export async function applyCommand(
           source &&
             source.patientId === patient.id &&
             source.category === category &&
-            !source.cancelled,
+            !source.cancelled &&
+            !source.historyDeletedAt,
           "같은 환자·구분의 이전 상담을 선택하세요",
         );
       if (kind !== "initial") {
@@ -1448,6 +1460,12 @@ export async function applyCommand(
     case "consultation.save": {
       const c = consultation();
       edit(c);
+      const financialBefore = {
+        quote: c.quote,
+        priceReasonHistory: c.priceReasonHistory,
+        catalogVersion: c.catalogVersion,
+        catalogVersions: c.catalogVersions,
+      };
       if (c.status !== "H")
         ensure(
           String(p.reason || "").trim(),
@@ -1656,6 +1674,7 @@ export async function applyCommand(
       c.photoLayout = z
         .enum(["auto", "manual"])
         .parse(p.photoLayout ?? c.photoLayout ?? "auto");
+      if (!allowed(user, "money.read")) Object.assign(c, financialBefore);
       c.documents = [];
       c.reason = String(p.reason || "");
       touch(c);
@@ -1710,7 +1729,8 @@ export async function applyCommand(
             source.category === c.category &&
             source.status === "P" &&
             source.kind !== "interim" &&
-            !source.cancelled,
+            !source.cancelled &&
+            !source.historyDeletedAt,
           "기준 상담이 취소되었거나 연장할 수 없는 상태입니다. 기준 상담을 확인하세요.",
           409,
         );
@@ -1754,7 +1774,6 @@ export async function applyCommand(
       break;
     }
     case "consultation.historyDelete": {
-      admin();
       const targets = z
         .array(
           z.object({ id: z.string().min(1), rev: z.number().int().positive() }),
@@ -1775,6 +1794,11 @@ export async function applyCommand(
           "다른 기기에서 상담이 변경되었습니다. 새로고침 후 다시 선택하세요.",
           409,
         );
+        ensure(
+          canManageConsultation(user, c),
+          "담당 상담자 또는 관리자만 삭제할 수 있습니다",
+          403,
+        );
         return c;
       });
       for (const c of consultations) {
@@ -1785,13 +1809,76 @@ export async function applyCommand(
           ...base,
           id: cmd.id + "-" + c.id,
           patientId: c.patientId,
+          consultationId: c.id,
           actorId: user.id,
           kind: cmd.type,
-          text: "상담이력에서 삭제 · 수납·환불·서명 기록 보존",
+          text: "상담이력 삭제 · 30일 후 본문 자동 영구삭제 · 수납·환불·서명 보존",
           operationId: cmd.id,
         });
       }
       text = `상담이력 ${consultations.length}건 삭제 · 수납·환불·서명 기록 보존`;
+      break;
+    }
+    case "consultation.discardEmpty": {
+      const c = consultation();
+      edit(c);
+      ensure(
+        isEmptyConsultation(c, s),
+        "내용이 있거나 변경된 상담입니다. 상담 내용을 확인하세요",
+        409,
+      );
+      s.consultations = s.consultations.filter((x) => x.id !== c.id);
+      const patient = s.patients.find((p) => p.id === c.patientId);
+      if (
+        patient?.registrationPending &&
+        !s.consultations.some((x) => x.patientId === patient.id) &&
+        !s.notes.some((n) => n.patientId === patient.id) &&
+        !s.ledger.some((l) => l.patientId === patient.id)
+      )
+        s.patients = s.patients.filter((p) => p.id !== patient.id);
+      text = "내용 없는 새 상담 닫기 · 보류 상담을 남기지 않음";
+      break;
+    }
+    case "consultation.historyRestore": {
+      admin();
+      const c = consultation();
+      ensure(
+        canRestoreConsultation(user, c, Date.parse(now)),
+        "복구 기한(삭제 후 30일)이 지났거나 복구할 수 없는 상담입니다",
+        409,
+      );
+      ensure(
+        s.patients.some(
+          (p) => p.id === c.patientId && !p.archived && !p.mergedInto,
+        ),
+        "환자를 먼저 복원하세요",
+        409,
+      );
+      delete c.historyDeletedAt;
+      delete c.historyDeletedBy;
+      touch(c);
+      text = "삭제된 상담이력 복구";
+      break;
+    }
+    case "consultation.reschedule": {
+      const c = consultation();
+      edit(c);
+      const reason = z
+        .string()
+        .trim()
+        .min(1, "날짜·시간 변경 사유를 입력하세요")
+        .max(2000)
+        .parse(p.reason);
+      const date = parseConsultationTime(z.string().parse(p.date));
+      ensure(
+        Date.parse(date) <= Date.parse(now),
+        "미래 시각으로 상담이력을 변경할 수 없습니다",
+      );
+      ensure(c.createdAt !== date, "변경할 날짜·시간이 기존과 같습니다");
+      c.createdAt = date;
+      c.reason = reason;
+      touch(c);
+      text = "상담 날짜·시간 변경";
       break;
     }
     case "consultation.quickCancel":
@@ -3095,8 +3182,20 @@ export async function applyCommand(
     ].includes(cmd.type)
   )
     reconcileGradeBenefits(s, now, cmd.id);
+  const auditBefore = input.consultations.find((c) => c.id === cmd.entityId);
+  const auditAfter = s.consultations.find((c) => c.id === cmd.entityId);
   s.events.push({
     ...base,
+    ...(auditBefore && auditAfter && cmd.type.startsWith("consultation.")
+      ? {
+          consultationId: auditAfter.id,
+          consultationChange: consultationAudit(
+            auditBefore,
+            auditAfter,
+            String(p.reason || ""),
+          ),
+        }
+      : {}),
     id: cmd.id,
     patientId,
     actorId: user.id,

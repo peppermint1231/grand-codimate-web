@@ -8,7 +8,9 @@ export function ConsultationExit({
   pending,
   canSucceed,
   finish,
+  discard,
 }: {
+  discard?: () => Promise<boolean>;
   enabled: boolean;
   pending: boolean;
   canSucceed: boolean;
@@ -45,7 +47,7 @@ export function ConsultationExit({
       window.removeEventListener("beforeunload", unload);
     };
   }, [enabled]);
-  const complete = async (status?: "P" | "F") => {
+  const complete = async (status?: "P" | "F" | "discard") => {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
@@ -54,7 +56,7 @@ export function ConsultationExit({
     // Capture the destination before awaiting; navigate only after all commands succeed.
     const go = destination.current;
     try {
-      if (await finish(status)) go?.();
+      if (await (status === "discard" ? discard?.() : finish(status))) go?.();
       else
         setError(
           "저장 완료를 확인하지 못했습니다. 화면을 유지하고 다시 확인해주세요.",
@@ -74,7 +76,11 @@ export function ConsultationExit({
     >
       <div className="card consultation-exit-dialog">
         <h2>상담을 마치고 이동할까요?</h2>
-        <p>작성한 사진·장바구니·메모를 저장한 뒤 이동합니다.</p>
+        <p>
+          {discard
+            ? "아직 입력한 내용이 없습니다. 보류 상담을 남기지 않고 닫을 수 있습니다."
+            : "작성한 사진·장바구니·메모를 저장한 뒤 이동합니다."}
+        </p>
         {pending && (
           <p className="small">
             상담이 끝났다면 성공 또는 실패로 확정하세요. 중간상담은 완료·중단,
@@ -87,6 +93,11 @@ export function ConsultationExit({
           </p>
         )}
         <div className="button-row">
+          {discard && (
+            <button disabled={busy} onClick={() => void complete("discard")}>
+              그냥 닫기
+            </button>
+          )}
           <button
             disabled={busy}
             className="primary"

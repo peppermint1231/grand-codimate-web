@@ -168,7 +168,7 @@ describe("환자와 권한", () => {
       ),
     ).rejects.toThrow("다른 기기");
   });
-  it("타인 보류·직원의 확정 원문 수정 차단", async () => {
+  it("타인 상담 수정 차단·본인 확정 상담은 수정 사유 필요", async () => {
     for (const [passed, u] of [
       [false, other],
       [true, staff],
@@ -189,7 +189,7 @@ describe("환자와 권한", () => {
             1,
           ),
         ),
-      ).rejects.toThrow("권한");
+      ).rejects.toThrow(passed ? "사유" : "권한");
     }
   });
   it("직원 환불 기본 차단", async () => {

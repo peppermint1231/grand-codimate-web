@@ -1,3 +1,4 @@
+import { sha } from "../src/core/domain";
 import { it, expect, vi, afterEach } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { Clinic } from "../server/worker";
@@ -219,6 +220,34 @@ it.each(["/restore", "/restore-jobs"])(
           id === "patient" ? c.id : "other-consult",
           Date.now() + 60000,
           await seal({}, f.key),
+        );
+    }
+    // A server-compacted receipt must still erase its complete OneDrive archive on explicit patient purge.
+    const archivedRows = f.db
+      .prepare("SELECT id,value FROM operations WHERE done=1")
+      .all() as { id: string; value: string }[];
+    for (const row of archivedRows) {
+      const op = await open<any>(row.value, f.key);
+      if (
+        !op.changes.some(
+          (c: any) => c.section === "consultations" && c.id === "consult",
+        )
+      )
+        continue;
+      f.db
+        .prepare("UPDATE operations SET value=? WHERE id=?")
+        .run(
+          await seal(
+            {
+              ...op,
+              archiveDigest: await sha(row.value),
+              changes: op.changes.map((c: any) =>
+                c.section === "consultations" ? { ...c, value: null } : c,
+              ),
+            },
+            f.key,
+          ),
+          row.id,
         );
     }
     const deleted = await f.request("/commands", {

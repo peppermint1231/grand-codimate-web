@@ -155,28 +155,7 @@ export function WorkCalendar({
     <section className="work-calendar" aria-label="업무 캘린더">
       <div className="wc-toolbar">
         <h1>캘린더</h1>
-        <div className="button-row">
-          {(
-            [
-              ["day", "일간"],
-              ["week", "주간"],
-              ["month", "월간"],
-              ["year", "연간"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              aria-pressed={view === key}
-              className={view === key ? "active" : ""}
-              onClick={() => setView(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="wc-toolbar">
-        <div className="button-row">
+        <div className="button-row wc-dates">
           <button
             aria-label="이전 기간"
             onClick={() =>
@@ -212,7 +191,7 @@ export function WorkCalendar({
           <button onClick={() => setDay(seoulToday())}>오늘</button>
         </div>
         {financial && (
-          <label>
+          <label className="wc-revenue">
             매출 기준{" "}
             <select
               value={revenue}
@@ -234,28 +213,57 @@ export function WorkCalendar({
         </span>
       </div>
       {closureError && <p role="status">{closureError}</p>}
-      {(view === "day" || view === "week") && (
-        <div className="button-row wc-filters">
-          {[
-            ["", "전체"],
-            ["P", "성공"],
-            ["H", "보류"],
-            ["F", "실패"],
-          ].map(([v, label]) => (
+      <div className="wc-controls">
+        {(view === "day" || view === "week") && (
+          <div
+            className="button-row wc-filters"
+            role="group"
+            aria-label="상담 결과 필터"
+          >
+            {[
+              ["", "전체"],
+              ["P", "성공"],
+              ["H", "보류"],
+              ["F", "실패"],
+            ].map(([v, label]) => (
+              <button
+                key={v}
+                aria-pressed={filter === v}
+                className={filter === v ? "active" : ""}
+                onClick={() => setFilter(v)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div
+          className="button-row wc-views"
+          role="group"
+          aria-label="캘린더 보기"
+        >
+          {(
+            [
+              ["day", "일간"],
+              ["week", "주간"],
+              ["month", "월간"],
+              ["year", "연간"],
+            ] as const
+          ).map(([key, label]) => (
             <button
-              key={v}
-              aria-pressed={filter === v}
-              className={filter === v ? "active" : ""}
-              onClick={() => setFilter(v)}
+              key={key}
+              aria-pressed={view === key}
+              className={view === key ? "active" : ""}
+              onClick={() => setView(key)}
             >
               {label}
             </button>
           ))}
         </div>
-      )}
+      </div>
       {view === "day" && (
         <>
-          <h2>
+          <h2 className="wc-date-heading">
             {day} <small>{holiday(day)}</small>
           </h2>
           <div className="wc-day">

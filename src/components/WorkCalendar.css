@@ -3,17 +3,43 @@
   margin: auto;
   min-width: 0;
 }
+.content:has(> div:not([hidden]) > .work-calendar) {
+  padding-top: 16px;
+  padding-bottom: 20px;
+}
 .wc-toolbar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-bottom: 8px;
 }
 .wc-toolbar h1 {
-  font-size: 24px;
+  font-size: 22px;
   margin: 0;
+}
+.wc-toolbar .button-row,
+.wc-controls .button-row {
+  margin: 0;
+  gap: 8px;
+}
+.wc-revenue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.wc-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+.wc-controls .wc-views {
+  margin-left: auto;
 }
 .wc-toolbar input {
   width: auto;
@@ -23,11 +49,11 @@
   gap: 14px;
   flex-wrap: wrap;
   align-items: center;
-  padding: 14px 16px;
+  padding: 8px 12px;
   border: 1px solid #dce5dd;
   border-radius: 12px;
   background: #fff;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 .wc-summary small {
   font-size: 14px;
@@ -55,9 +81,6 @@
 .work-calendar .F {
   background: #fce9e5;
   border-color: #edc3ba;
-}
-.wc-filters {
-  margin-bottom: 12px;
 }
 .wc-week {
   display: grid;
@@ -156,6 +179,14 @@
   padding: 14px;
   background: #f6f8f2;
 }
+.wc-date-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 18px;
+  margin: 0 0 8px;
+}
 .wc-day .wc-scroll {
   height: 440px;
 }
@@ -218,6 +249,14 @@
   outline: 3px solid #237768;
   outline-offset: 1px;
 }
+@media (min-width: 1001px) {
+  .wc-week .wc-scroll {
+    height: clamp(320px, calc(100dvh - 410px), 800px);
+  }
+  .wc-day .wc-scroll {
+    height: clamp(340px, calc(100dvh - 390px), 820px);
+  }
+}
 @media (max-width: 1000px) {
   .wc-week {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -230,6 +269,34 @@
   }
 }
 @media (max-width: 600px) {
+  .wc-toolbar {
+    gap: 8px;
+  }
+  .wc-dates {
+    order: 1;
+    width: 100%;
+  }
+  .wc-toolbar .wc-dates {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .wc-dates button {
+    padding-inline: 10px;
+    flex-shrink: 0;
+  }
+  .wc-dates input {
+    min-width: 0;
+    flex: 1;
+    padding-inline: 6px;
+  }
+  .wc-controls > .button-row {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+  .wc-controls button {
+    flex: 1;
+    padding-inline: 10px;
+  }
   .wc-day,
   .wc-week {
     grid-template-columns: 1fr;

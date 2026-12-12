@@ -1,7 +1,7 @@
 {
   "start": {
-    "revision": "7cf20eee357c9ceaf619",
-    "updatedIn": "0.18.41",
+    "revision": "eb92749867566e9839ba",
+    "updatedIn": "0.18.42",
     "learningVersion": 1,
     "compatibleRevisions": [
       "0614d1348ddb103a64bb",
@@ -43,7 +43,8 @@
       "c33173552dc002f591f0",
       "4a353a19eac180ec6770",
       "0f1d0f26fd5fc45a7692",
-      "78d8cae881a74bf8c4ca"
+      "78d8cae881a74bf8c4ca",
+      "7cf20eee357c9ceaf619"
     ],
     "stepIds": [
       "practice-1",
@@ -527,8 +528,8 @@
     ]
   },
   "finish": {
-    "revision": "eb96e8455fb56cd2f71a",
-    "updatedIn": "0.18.41",
+    "revision": "a409882acaf5a9a1dfdf",
+    "updatedIn": "0.18.42",
     "learningVersion": 1,
     "compatibleRevisions": [
       "9f68f2ba7984f7881373",
@@ -551,7 +552,8 @@
       "65c12ab6984c03f9977c",
       "625096c25e393f5b45aa",
       "1fb62bcc8e67b157af4d",
-      "873fd0cebd129cd58b07"
+      "873fd0cebd129cd58b07",
+      "eb96e8455fb56cd2f71a"
     ],
     "stepIds": [
       "practice-1",
@@ -1119,8 +1121,8 @@
     ]
   },
   "operations": {
-    "revision": "cdc2e055a4c0fef0ac3c",
-    "updatedIn": "0.18.41",
+    "revision": "bcc305821389ee451fcf",
+    "updatedIn": "0.18.42",
     "learningVersion": 1,
     "compatibleRevisions": [
       "7596900bd2c252d35b1e",
@@ -1159,7 +1161,8 @@
       "4e26a76395e73c89cefe",
       "dab50ae768ff466be629",
       "f16b4f1d95a98046fd63",
-      "a70f285291e5cd0c319a"
+      "a70f285291e5cd0c319a",
+      "cdc2e055a4c0fef0ac3c"
     ],
     "stepIds": [
       "practice-1",
